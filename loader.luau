@@ -13,5 +13,6 @@ getgenv().DefenseConfig = {
     BoostFPS = true,
     FPSCap = 0,                      -- 0 leaves the frame limit alone
     BlackScreenOverlay = true,
+    WebhookURL = "",                 -- optional Discord webhook. Keep your URL private.
 }
 loadstring(game:HttpGet("https://raw.githubusercontent.com/eduardonash/nightfall-defense/main/NightfallDefense.luau", true))()

@@ -59,6 +59,7 @@ function Overlay.new(parent, state, toggle, pause, stop)
     view.Activated:Connect(toggle)
     start.Activated:Connect(pause)
     quit.Activated:Connect(stop)
+    local delivery=text(panel,0,344,410,18,12,"A9B3CB","")
     local function update()
         bg.Visible=state.hidden
         view.Text=state.hidden and "Show game" or "Hide game"
@@ -79,6 +80,7 @@ function Overlay.new(parent, state, toggle, pause, stop)
             local n=state.gains[i]
             row.Text=amount(n).."   ·   "..amount(n*3600/math.max(1,elapsed)).."/h"
         end
+        delivery.Text=state.webhookStatus~="Off" and ("Discord · "..state.webhookStatus) or ""
         footer.Text=string.format("%d runs finished    ·    %02d:%02d:%02d",state.runs,elapsed//3600,elapsed//60%60,elapsed%60)
     end
     gui.Parent=parent

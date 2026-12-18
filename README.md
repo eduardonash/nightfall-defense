@@ -1,6 +1,6 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.1
+Standalone Defense runner for Anime Champions X · v1.0.2
 
 The quick-copy loader forfeits at the start of wave 24, after clearing 23. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
@@ -12,6 +12,12 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/eduardonash/nightfall
 
 For custom settings, copy [loader.luau](loader.luau) and edit the values before running it. The quick copy uses defaults. No Hub or Raid Runner download is required. Starting Defense replaces an active Nightfall Hub or Raid Runner. It uses the champions and guards you have selected in game.
 
+### Discord webhook
+
+Set `WebhookURL` in a private copy of the loader. Leave it empty to disable delivery. Keep the URL secret, including in any shared executor logs or teleport scripts. The runner carries the URL through the teleport queue.
+
+One embed per run reports victory, defeat or a forfeit request, wave, crystal health, upgrade count, duration and net Defense Crystal, gem and gold changes. Totals and hourly estimates cover the current server session. A forfeit report is sent when the request goes out, before the server confirms departure. A fast teleport can interrupt delivery. Check the overlay for Discord status. The runner retries a short Discord rate limit once and does not retry ambiguous network failures.
+
 ### Running Defense
 
 Start from the overworld or an active Defense match. With AutoEnter enabled, the runner requests a solo match or readies your existing Defense party. It waits if your lobby is for another activity. Teleport continuation needs executor queue support. If unavailable, run the loader again after entering Defense.
@@ -20,6 +26,7 @@ The runner prioritizes live enemies near the crystal, gives the current target a
 
 | DefenseConfig | Default | Behavior |
 | --- | --- | --- |
+| WebhookURL | Empty | Optional Discord webhook for run reports. |
 | Enabled | true | Set false and execute the configured loader to stop. |
 | StartPaused | false | Wait for Start before queuing or fighting. |
 | AutoEnter | true | Set false to join Defense manually. |

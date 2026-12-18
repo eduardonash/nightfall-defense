@@ -31,15 +31,20 @@ local abilities=require(services.ClientChampionAbilityService)
 local roster=require(services.ClientRosterService)
 local guard=embedded.AbilityGuard()
 local Defense=embedded.Defense()
+local report
+local results=require(services.ClientMatchResultsService)
 local defense=Defense.new({peek=peek,globals=globals,network=network,
     leave=function()
         return transition.Depart({
             kind="leave",
             uncovered=#Players:GetPlayers()==1 and peek(globals.StageForfeitEndsRun)==true,
-            send=function(ticket) network.MatchResults_LeaveRun:FireServer(ticket) end,
+            send=function(ticket)
+                network.MatchResults_LeaveRun:FireServer(ticket)
+                report("Forfeit requested")
+            end,
         })
     end,
-    results=require(services.ClientMatchResultsService),serverTime=function() return workspace:GetServerTimeNow() end})
+    results=results,serverTime=function() return workspace:GetServerTimeNow() end})
 local deadline=os.clock()+45
 while (peek(data.Status)~="ready" or not peek(globals.GamemodeId)) and os.clock()<deadline do task.wait(.2) end
 assert(peek(data.Status)=="ready","Waiting for player data. Reload Defense once ready.")
@@ -48,7 +53,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.1",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.2",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -79,7 +84,26 @@ local run={}
 local target,since,lastOrder,nextTick=nil,0,-10,0
 local nextLobby,finished,queued=0,false,false
 local queue=queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
+local ids={"defense_crystals","gems","gold"}
+local baseline={}
+local function stats()
+    local items=peek(data.Fusion.Items)
+    if not items then return end
+    for i,id in ipairs(ids) do
+        local n=items[id] or 0
+        baseline[i]=baseline[i] or n
+        state.gains[i]=n-baseline[i]
+    end
+end
+local webhook=embedded.Webhook().new(state,config.WebhookURL,request or http_request or (syn and syn.request),
+    game:GetService("HttpService"),task.spawn,task.wait)
+report=function(outcome)
+    stats()
+    webhook:report(outcome,os.clock())
+end
 local function reset()
+    stats()
+    webhook:reset(os.clock())
     run.snapshot=nil
     target=nil
     since,lastOrder=0,-10
@@ -189,23 +213,17 @@ local function tick(now)
         target=nil
         state.status="Forfeiting at wave "..wave
     elseif ended then
-        if not finished then finished=true;state.runs+=1 end
+        if not finished then
+            finished=true
+            state.runs+=1
+            local outcome=peek(results.Outcome) or (run.snapshot and run.snapshot.status)
+            report(outcome=="victory" and "Victory" or "Defeat")
+        end
         state.status=config.AutoRetry and "Retrying Defense" or "Run finished"
         target=nil
     elseif not ready then state.status="Waiting for character"
     elseif best then fight(best,root,character,now)
     else target=nil;state.status=label:match(".* | (.+)$") or "Waiting for enemies" end
-end
-local ids={"defense_crystals","gems","gold"}
-local baseline={}
-local function stats()
-    local items=peek(data.Fusion.Items)
-    if not items then return end
-    for i,id in ipairs(ids) do
-        local n=items[id] or 0
-        baseline[i]=baseline[i] or n
-        state.gains[i]=n-baseline[i]
-    end
 end
 local function init()
     view=embedded.Overlay().new(parent,state,function()showOverlay(not state.hidden)end,pause,function()state.stop()end)

@@ -127,6 +127,72 @@ end
 return Defense
 
 end
+embedded.Webhook = function()
+local Webhook={}
+local rewards={"Defense Crystals","Gems","Gold"}
+local colors={Victory=0x79E4BE,Defeat=0xFF8194,["Forfeit requested"]=0xFFB466}
+
+function Webhook.new(state,url,send,http,spawn,wait)
+    local self={}
+    local enabled=false
+    if url=="" then state.webhookStatus="Off"
+    elseif not (url:match("^https://discord%.com/api/webhooks/%d+/[%w_-]+$") or
+        url:match("^https://discordapp%.com/api/webhooks/%d+/[%w_-]+$")) then
+        state.webhookStatus="Invalid URL"
+    elseif type(send)~="function" then state.webhookStatus="HTTP unavailable"
+    else enabled=true; state.webhookStatus="Ready" end
+
+    function self:reset(now)
+        self.reported=false
+        self.start=now
+        self.before=table.clone(state.gains)
+    end
+    self:reset(state.started)
+
+    function self:report(outcome,now)
+        if not enabled or self.reported or state.stopped then return end
+        self.reported=true
+        local elapsed=math.max(1,math.floor(now-state.started))
+        local duration=math.max(0,math.floor(now-self.start))
+        local fields={}
+        for i,name in ipairs(rewards) do
+            local total=state.gains[i]
+            table.insert(fields,{name=name,value=string.format("**%+d** this run · %d session · ~%.0f/h",
+                total-self.before[i],total,total*3600/elapsed)})
+        end
+        local embed={
+            title=string.format("Nightfall Defense · %s · Wave %d",outcome,state.wave),
+            color=colors[outcome],
+            description=string.format("Crystal %s/%s · %d upgrades · %dm %02ds",
+                tostring(state.lives or "?"),tostring(state.cap or "?"),state.cards,duration//60,duration%60),
+            fields=fields,
+            footer={text=string.format("Best wave %d · Session %dm %02ds",state.best,elapsed//60,elapsed%60)},
+        }
+        state.webhookStatus="Sending"
+        spawn(function()
+            local ok,body=pcall(http.JSONEncode,http,{embeds={embed}})
+            if not ok then state.webhookStatus="Encoding failed";return end
+            for attempt=1,2 do
+                if state.stopped then return end
+                local sent,response=pcall(send,{Url=url,Method="POST",Headers={["Content-Type"]="application/json"},Body=body})
+                local code=sent and type(response)=="table" and tonumber(response.StatusCode)
+                if code and code>=200 and code<300 then state.webhookStatus="Sent";return end
+                if code~=429 or attempt==2 then
+                    state.webhookStatus=code and ("HTTP "..code) or "Send failed"
+                    return
+                end
+                local decoded,payload=pcall(http.JSONDecode,http,response.Body)
+                local delay=decoded and type(payload)=="table" and tonumber(payload.retry_after) or 3
+                if delay>60 then state.webhookStatus="Rate limited";return end
+                wait(math.max(1,delay))
+            end
+        end)
+    end
+    return self
+end
+return Webhook
+
+end
 embedded.Overlay = function()
 local Overlay={}
 local function amount(n)
@@ -189,6 +255,7 @@ function Overlay.new(parent, state, toggle, pause, stop)
     view.Activated:Connect(toggle)
     start.Activated:Connect(pause)
     quit.Activated:Connect(stop)
+    local delivery=text(panel,0,344,410,18,12,"A9B3CB","")
     local function update()
         bg.Visible=state.hidden
         view.Text=state.hidden and "Show game" or "Hide game"
@@ -209,6 +276,7 @@ function Overlay.new(parent, state, toggle, pause, stop)
             local n=state.gains[i]
             row.Text=amount(n).."   ·   "..amount(n*3600/math.max(1,elapsed)).."/h"
         end
+        delivery.Text=state.webhookStatus~="Off" and ("Discord · "..state.webhookStatus) or ""
         footer.Text=string.format("%d runs finished    ·    %02d:%02d:%02d",state.runs,elapsed//3600,elapsed//60%60,elapsed%60)
     end
     gui.Parent=parent
@@ -457,7 +525,7 @@ end
 embedded.Config = function()
 local Config = {}
 local defaults = {
-    Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
+    WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
     AutoPickCards=true, PreferredCard="Might", AutoAbilities=true, AbilitiesOnGuardBreak=false,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
 }
@@ -519,15 +587,20 @@ local abilities=require(services.ClientChampionAbilityService)
 local roster=require(services.ClientRosterService)
 local guard=embedded.AbilityGuard()
 local Defense=embedded.Defense()
+local report
+local results=require(services.ClientMatchResultsService)
 local defense=Defense.new({peek=peek,globals=globals,network=network,
     leave=function()
         return transition.Depart({
             kind="leave",
             uncovered=#Players:GetPlayers()==1 and peek(globals.StageForfeitEndsRun)==true,
-            send=function(ticket) network.MatchResults_LeaveRun:FireServer(ticket) end,
+            send=function(ticket)
+                network.MatchResults_LeaveRun:FireServer(ticket)
+                report("Forfeit requested")
+            end,
         })
     end,
-    results=require(services.ClientMatchResultsService),serverTime=function() return workspace:GetServerTimeNow() end})
+    results=results,serverTime=function() return workspace:GetServerTimeNow() end})
 local deadline=os.clock()+45
 while (peek(data.Status)~="ready" or not peek(globals.GamemodeId)) and os.clock()<deadline do task.wait(.2) end
 assert(peek(data.Status)=="ready","Waiting for player data. Reload Defense once ready.")
@@ -536,7 +609,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.1",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.2",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -567,7 +640,26 @@ local run={}
 local target,since,lastOrder,nextTick=nil,0,-10,0
 local nextLobby,finished,queued=0,false,false
 local queue=queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
+local ids={"defense_crystals","gems","gold"}
+local baseline={}
+local function stats()
+    local items=peek(data.Fusion.Items)
+    if not items then return end
+    for i,id in ipairs(ids) do
+        local n=items[id] or 0
+        baseline[i]=baseline[i] or n
+        state.gains[i]=n-baseline[i]
+    end
+end
+local webhook=embedded.Webhook().new(state,config.WebhookURL,request or http_request or (syn and syn.request),
+    game:GetService("HttpService"),task.spawn,task.wait)
+report=function(outcome)
+    stats()
+    webhook:report(outcome,os.clock())
+end
 local function reset()
+    stats()
+    webhook:reset(os.clock())
     run.snapshot=nil
     target=nil
     since,lastOrder=0,-10
@@ -677,23 +769,17 @@ local function tick(now)
         target=nil
         state.status="Forfeiting at wave "..wave
     elseif ended then
-        if not finished then finished=true;state.runs+=1 end
+        if not finished then
+            finished=true
+            state.runs+=1
+            local outcome=peek(results.Outcome) or (run.snapshot and run.snapshot.status)
+            report(outcome=="victory" and "Victory" or "Defeat")
+        end
         state.status=config.AutoRetry and "Retrying Defense" or "Run finished"
         target=nil
     elseif not ready then state.status="Waiting for character"
     elseif best then fight(best,root,character,now)
     else target=nil;state.status=label:match(".* | (.+)$") or "Waiting for enemies" end
-end
-local ids={"defense_crystals","gems","gold"}
-local baseline={}
-local function stats()
-    local items=peek(data.Fusion.Items)
-    if not items then return end
-    for i,id in ipairs(ids) do
-        local n=items[id] or 0
-        baseline[i]=baseline[i] or n
-        state.gains[i]=n-baseline[i]
-    end
 end
 local function init()
     view=embedded.Overlay().new(parent,state,function()showOverlay(not state.hidden)end,pause,function()state.stop()end)
