@@ -1,0 +1,28 @@
+local Config = {}
+local defaults = {
+    Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true,
+    AutoPickCards=true, PreferredCard="Might", AutoAbilities=true, AbilitiesOnGuardBreak=false,
+    CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
+}
+function Config.read(raw)
+    local c=table.clone(defaults)
+    for k,v in pairs(raw or {}) do
+        assert(type(v)==type(defaults[k]), "Check DefenseConfig."..tostring(k))
+        c[k]=v
+    end
+    assert(c.FPSCap>=0 and c.FPSCap<=1000 and c.FPSCap%1==0,"Invalid FPSCap")
+    c.PreferredCard=string.lower(c.PreferredCard)
+    assert(table.find({"might","fortitude","quickcast","reinforcements","frenzy","finisher","auto"},c.PreferredCard),"Unknown PreferredCard")
+    return c
+end
+
+function Config.queue(config, http, gameId)
+    return string.format([[
+if not game:IsLoaded() then game.Loaded:Wait() end
+local env=getgenv()
+if game.GameId~=%d or env.AnimeChampionsDashboard or (env.NightfallRunner and not env.NightfallRunner.stopped) then return end
+env.DefenseConfig=game:GetService("HttpService"):JSONDecode(%q)
+loadstring(game:HttpGet("https://raw.githubusercontent.com/eduardonash/nightfall-defense/main/NightfallDefense.luau",true))()
+]],gameId,http:JSONEncode(config))
+end
+return Config

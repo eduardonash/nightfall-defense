@@ -1,0 +1,16 @@
+getgenv().DefenseConfig = {
+    Enabled = true,                  -- false stops Nightfall Defense
+    StartPaused = false,             -- wait for Start before entering or fighting
+    AutoEnter = true,                -- solo or ready your existing Defense lobby
+    AutoRetry = true,
+    AutoNextWave = true,             -- wait for threats, chests and drafts
+    AutoPickCards = true,
+    PreferredCard = "Might",         -- Might, Frenzy, Finisher, Quickcast, Fortitude, Reinforcements
+    AutoAbilities = true,
+    AbilitiesOnGuardBreak = false,
+    CollectGemChests = true,         -- enemies always come first
+    BoostFPS = true,
+    FPSCap = 0,                      -- 0 leaves the frame limit alone
+    BlackScreenOverlay = true,
+}
+loadstring(game:HttpGet("https://raw.githubusercontent.com/eduardonash/nightfall-defense/main/NightfallDefense.luau", true))()

@@ -1,0 +1,39 @@
+# Nightfall Defense
+
+Standalone Defense runner for Anime Champions X · v1.0.0
+
+### Quick copy
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/eduardonash/nightfall-defense/main/loader.luau", true))()
+```
+
+For custom settings, copy [loader.luau](loader.luau) and edit the values before running it. The quick copy uses defaults. No Hub or Raid Runner download is required. Starting Defense replaces an active Nightfall Hub or Raid Runner. It uses the champions and guards you have selected in game.
+
+### Running Defense
+
+Start from the overworld or an active Defense match. With AutoEnter enabled, the runner requests a solo match or readies your existing Defense party. It waits if your lobby is for another activity. Teleport continuation needs executor queue support. If unavailable, run the loader again after entering Defense.
+
+The runner prioritizes live enemies near the crystal, gives the current target a 24-stud margin and attacks Gem Chests after threats. It rechecks a new target 0.15 seconds after moving over 40 studs and keeps at least one second between attack orders.
+
+| DefenseConfig | Default | Behavior |
+| --- | --- | --- |
+| Enabled | true | Set false and execute the configured loader to stop. |
+| StartPaused | false | Wait for Start before queuing or fighting. |
+| AutoEnter | true | Set false to join Defense manually. |
+| AutoRetry | true | Vote once after results. Party votes may affect the outcome. |
+| AutoNextWave | true | Request the next unlocked wave after targets and pending drafts clear. The game can still advance automatically. |
+| AutoPickCards | true | Disable for manual drafting. |
+| PreferredCard | Might | Pick when offered. Auto falls back in order to Might, Frenzy, Finisher, Quickcast, Fortitude and Reinforcements. |
+| AutoAbilities | true | Cast ready abilities during combat. |
+| AbilitiesOnGuardBreak | false | Restrict casts to a broken guard. |
+| CollectGemChests | true | Attack Defense Gem Chests. No keys or currency are spent. |
+| BoostFPS | true | Reduce visual effects in batches and restore them on stop. |
+| FPSCap | 0 | Zero preserves the current limit. |
+| BlackScreenOverlay | true | Show stats and suspend 3D rendering where supported. |
+
+**Show game** restores the game view while combat continues. **Pause** suspends runner actions. **Stop** disconnects the runner and restores visuals. Game timers and previously issued orders remain active. The overlay reports net inventory changes and hourly estimates for the current server session. Same-server retries keep session totals.
+
+### Development
+
+Run `./build.ps1` to regenerate [NightfallDefense.luau](NightfallDefense.luau). Run `luau tests/defense.luau` and `luau tests/cycle.luau` for targeting, lobby, timing, queue, draft and retry tests.
