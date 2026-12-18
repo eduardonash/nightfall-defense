@@ -3,6 +3,7 @@ getgenv().DefenseConfig = {
     StartPaused = false,             -- wait for Start before entering or fighting
     AutoEnter = true,                -- solo or ready your existing Defense lobby
     AutoRetry = true,
+    ForfeitWave = 24,                -- leave as wave 24 starts. 0 disables early forfeits
     AutoNextWave = true,             -- wait for threats, chests and drafts
     AutoPickCards = true,
     PreferredCard = "Might",         -- Might, Frenzy, Finisher, Quickcast, Fortitude, Reinforcements

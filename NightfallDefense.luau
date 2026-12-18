@@ -19,6 +19,7 @@ function Defense.action(v, wave, offer, available, now, outcome, occupied)
         if v.defenseRetry then return "retry" end
         return
     end
+    if (v.forfeitWave or 0)>0 and wave and wave>=v.forfeitWave then return "forfeit" end
     if offer and not offer.chosen then
         if v.defenseCards then
             local card=Defense.card(offer,v.defensePreferred)
@@ -72,6 +73,7 @@ function Defense.new(api)
         self.attempts=0
         self.nextAt=0
         self.finished=nil
+        self.leaveAt=0
     end
     self:reset()
     function self:update(v,now,run,occupied)
@@ -92,6 +94,14 @@ function Defense.new(api)
             label..=" | "..(card or "Choose a card")
         elseif available and available>0 then
             label..=occupied and " | Clearing" or " | Next wave "..math.max(0,math.ceil(available-time)).."s"
+        end
+        if action=="forfeit" then
+            if now>=self.leaveAt and peek(results.CanLeaveMatch) then
+                self.leaveAt=now+10
+                local accepted=api.leave()
+                if accepted then self.last="forfeit/"..wave end
+            end
+            return label,false,true
         end
         if not action then self:reset(); return label,ended end
         local key=action.."/"..wave.."/"..tostring(offer and offer.runId)
@@ -447,7 +457,7 @@ end
 embedded.Config = function()
 local Config = {}
 local defaults = {
-    Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true,
+    Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
     AutoPickCards=true, PreferredCard="Might", AutoAbilities=true, AbilitiesOnGuardBreak=false,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
 }
@@ -458,6 +468,7 @@ function Config.read(raw)
         c[k]=v
     end
     assert(c.FPSCap>=0 and c.FPSCap<=1000 and c.FPSCap%1==0,"Invalid FPSCap")
+    assert(c.ForfeitWave>=0 and c.ForfeitWave%1==0,"ForfeitWave must be a nonnegative integer")
     c.PreferredCard=string.lower(c.PreferredCard)
     assert(table.find({"might","fortitude","quickcast","reinforcements","frenzy","finisher","auto"},c.PreferredCard),"Unknown PreferredCard")
     return c
@@ -509,6 +520,13 @@ local roster=require(services.ClientRosterService)
 local guard=embedded.AbilityGuard()
 local Defense=embedded.Defense()
 local defense=Defense.new({peek=peek,globals=globals,network=network,
+    leave=function()
+        return transition.Depart({
+            kind="leave",
+            uncovered=#Players:GetPlayers()==1 and peek(globals.StageForfeitEndsRun)==true,
+            send=function(ticket) network.MatchResults_LeaveRun:FireServer(ticket) end,
+        })
+    end,
     results=require(services.ClientMatchResultsService),serverTime=function() return workspace:GetServerTimeNow() end})
 local deadline=os.clock()+45
 while (peek(data.Status)~="ready" or not peek(globals.GamemodeId)) and os.clock()<deadline do task.wait(.2) end
@@ -518,7 +536,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.0",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.1",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -543,7 +561,7 @@ function state.stop(reason)
     if view then view.destroy() end
     if performance then performance:destroy() end
 end
-local options={defense=true,defenseCards=config.AutoPickCards,defensePreferred=config.PreferredCard,
+local options={defense=true,forfeitWave=config.ForfeitWave,defenseCards=config.AutoPickCards,defensePreferred=config.PreferredCard,
     defenseWaves=config.AutoNextWave,defenseRetry=config.AutoRetry}
 local run={}
 local target,since,lastOrder,nextTick=nil,0,-10,0
@@ -653,9 +671,12 @@ local function tick(now)
     local humanoid=character and character:FindFirstChildOfClass("Humanoid")
     local best,ready
     if root and humanoid and humanoid.Health>0 then best,ready=findPack(root) end
-    local label,ended=defense:update(options,now,run,not ready or best~=nil)
+    local label,ended,leaving=defense:update(options,now,run,not ready or best~=nil)
     state.lastAction=defense.last
-    if ended then
+    if leaving then
+        target=nil
+        state.status="Forfeiting at wave "..wave
+    elseif ended then
         if not finished then finished=true;state.runs+=1 end
         state.status=config.AutoRetry and "Retrying Defense" or "Run finished"
         target=nil

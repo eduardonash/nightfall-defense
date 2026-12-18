@@ -1,6 +1,8 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.0
+Standalone Defense runner for Anime Champions X · v1.0.1
+
+The quick-copy loader forfeits at the start of wave 24, after clearing 23. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
 ### Quick copy
 
@@ -22,6 +24,7 @@ The runner prioritizes live enemies near the crystal, gives the current target a
 | StartPaused | false | Wait for Start before queuing or fighting. |
 | AutoEnter | true | Set false to join Defense manually. |
 | AutoRetry | true | Vote once after results. Party votes may affect the outcome. |
+| ForfeitWave | 24 in loader | Leave when this wave starts or immediately if already past it. Zero disables the cutoff. |
 | AutoNextWave | true | Request the next unlocked wave after targets and pending drafts clear. The game can still advance automatically. |
 | AutoPickCards | true | Disable for manual drafting. |
 | PreferredCard | Might | Pick when offered. Auto falls back in order to Might, Frenzy, Finisher, Quickcast, Fortitude and Reinforcements. |

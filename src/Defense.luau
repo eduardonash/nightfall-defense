@@ -16,6 +16,7 @@ function Defense.action(v, wave, offer, available, now, outcome, occupied)
         if v.defenseRetry then return "retry" end
         return
     end
+    if (v.forfeitWave or 0)>0 and wave and wave>=v.forfeitWave then return "forfeit" end
     if offer and not offer.chosen then
         if v.defenseCards then
             local card=Defense.card(offer,v.defensePreferred)
@@ -69,6 +70,7 @@ function Defense.new(api)
         self.attempts=0
         self.nextAt=0
         self.finished=nil
+        self.leaveAt=0
     end
     self:reset()
     function self:update(v,now,run,occupied)
@@ -89,6 +91,14 @@ function Defense.new(api)
             label..=" | "..(card or "Choose a card")
         elseif available and available>0 then
             label..=occupied and " | Clearing" or " | Next wave "..math.max(0,math.ceil(available-time)).."s"
+        end
+        if action=="forfeit" then
+            if now>=self.leaveAt and peek(results.CanLeaveMatch) then
+                self.leaveAt=now+10
+                local accepted=api.leave()
+                if accepted then self.last="forfeit/"..wave end
+            end
+            return label,false,true
         end
         if not action then self:reset(); return label,ended end
         local key=action.."/"..wave.."/"..tostring(offer and offer.runId)
