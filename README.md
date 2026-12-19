@@ -1,6 +1,6 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.6
+Standalone Defense runner for Anime Champions X · v1.0.7
 
 The quick-copy loader forfeits at the start of wave 24, after clearing 23. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
@@ -34,7 +34,11 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | ForfeitWave | 24 in loader | Leave when this wave starts or immediately if already past it. Zero disables the cutoff. |
 | AutoNextWave | true | Request the next unlocked wave after targets and pending drafts clear. The game can still advance automatically. |
 | AutoPickCards | true | Disable for manual drafting. |
-| PreferredCard | Might | Pick when offered. Auto falls back in order to Might, Frenzy, Finisher, Quickcast, Fortitude and Reinforcements. |
+| CardStrategy | Adaptive | Adaptive picks missing CollectFirst cards first. Priority always picks the highest ranked offer. |
+| CollectFirst | Might, Frenzy, Quickcast, Finisher | Cards to collect once each per run. |
+| CardPriority | Might, Frenzy, Quickcast, Finisher, Reinforcements, Fortitude | Break ties and choose repeats. Omitted cards are appended in default order. |
+
+If no missing card is offered, Adaptive follows CardPriority and checks again next draft. Once all four are collected it stacks Might whenever offered. The game controls which cards appear. Wave 24 forfeit can end the run before repeats. Legacy PreferredCard-only configs retain their original fixed preference.
 | BossGuardMinHP | `"1m"` | Only wait for bosses and minibosses at or above this maximum HP. Accepts numbers or shorthand like `"750k"`, `"1.5m"` and `"2B"`. Zero includes every boss. |
 | WaitForBossGuard | true | Wait for qualifying bosses to reach a living guard. Continue clearing Gem Chests and ordinary enemies. Engage immediately without guards or within 290 studs of the crystal. |
 | AutoGuards | true | Place reserves up to current capacity, including new Reinforcements slots. |

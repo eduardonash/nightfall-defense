@@ -4,8 +4,20 @@ embedded.Defense = function()
 local Defense = {}
 local priority = {"might","frenzy","finisher","quickcast","fortitude","reinforcements"}
 
-function Defense.card(offer, preferred)
+function Defense.card(offer, preferred, config, taken)
     if not offer or offer.chosen or not offer.runId or not offer.wave or not offer.choices then return end
+    if config then
+        local first=config.CardStrategy=="adaptive" and config.CollectFirst
+        for _,id in ipairs(config.CardPriority) do
+            if first and table.find(first,id) and not table.find(taken or {},id) and table.find(offer.choices,id) then
+                return id
+            end
+        end
+        for _,id in ipairs(config.CardPriority) do
+            if table.find(offer.choices,id) then return id end
+        end
+        return offer.choices[1]
+    end
     if preferred and table.find(offer.choices,preferred) then return preferred end
     for _,id in ipairs(priority) do
         if table.find(offer.choices,id) then return id end
@@ -22,7 +34,7 @@ function Defense.action(v, wave, offer, available, now, outcome, occupied)
     if (v.forfeitWave or 0)>0 and wave and wave>=v.forfeitWave then return "forfeit" end
     if offer and not offer.chosen then
         if v.defenseCards then
-            local card=Defense.card(offer,v.defensePreferred)
+            local card=Defense.card(offer,v.defensePreferred,v.cardConfig,v.taken)
             if card then return "card",card end
         end
         return
@@ -648,7 +660,23 @@ return IdleMonitor
 end
 embedded.Config = function()
 local Config = {}
+local cards={"might","frenzy","quickcast","finisher","reinforcements","fortitude"}
+local function normalize(list,key)
+    local result={}
+    for i,name in pairs(list) do
+        assert(type(i)=="number" and i>=1 and i%1==0 and type(name)=="string","Expected a list in "..key)
+        local id=name:lower()
+        assert(table.find(cards,id),"Unknown card in "..key..": "..name)
+        result[i]=id
+    end
+    local unique={}
+    for _,id in ipairs(result) do
+        if not table.find(unique,id) then table.insert(unique,id) end
+    end
+    return unique
+end
 local defaults = {
+    CardStrategy="Adaptive",CollectFirst={"might","frenzy","quickcast","finisher"},CardPriority=cards,
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
     AutoPickCards=true, PreferredCard="Might", BossGuardMinHP=1e6, WaitForBossGuard=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
@@ -669,6 +697,18 @@ function Config.read(raw)
     assert(c.ForfeitWave>=0 and c.ForfeitWave%1==0,"ForfeitWave must be a nonnegative integer")
     c.PreferredCard=string.lower(c.PreferredCard)
     assert(table.find({"might","fortitude","quickcast","reinforcements","frenzy","finisher","auto"},c.PreferredCard),"Unknown PreferredCard")
+    if raw and raw.PreferredCard and not raw.CardStrategy and not raw.CardPriority and not raw.CollectFirst then
+        c.CardStrategy="Priority"
+        c.CardPriority={"might","frenzy","finisher","quickcast","fortitude","reinforcements"}
+        if c.PreferredCard~="auto" then table.insert(c.CardPriority,1,c.PreferredCard) end
+    end
+    c.CardStrategy=c.CardStrategy:lower()
+    assert(c.CardStrategy=="adaptive" or c.CardStrategy=="priority","Use Adaptive or Priority for CardStrategy")
+    c.CollectFirst=normalize(c.CollectFirst,"CollectFirst")
+    c.CardPriority=normalize(c.CardPriority,"CardPriority")
+    for _,id in ipairs(cards) do
+        if not table.find(c.CardPriority,id) then table.insert(c.CardPriority,id) end
+    end
     return c
 end
 
@@ -739,7 +779,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.6",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.7",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -764,7 +804,7 @@ function state.stop(reason)
     if view then view.destroy() end
     if performance then performance:destroy() end
 end
-local options={defense=true,forfeitWave=config.ForfeitWave,defenseCards=config.AutoPickCards,defensePreferred=config.PreferredCard,
+local options={defense=true,forfeitWave=config.ForfeitWave,defenseCards=config.AutoPickCards,cardConfig=config,
     defenseWaves=config.AutoNextWave,defenseRetry=config.AutoRetry}
 local run={}
 local target,since,lastOrder,nextTick=nil,0,-10,0
@@ -921,7 +961,8 @@ local function tick(now)
     state.best=math.max(wave,state.best)
     state.lives=peek(globals.DefenseLives)
     state.cap=peek(globals.DefenseMaxLives)
-    state.cards=#(peek(globals.DefenseCardsTaken) or {})
+    options.taken=peek(globals.DefenseCardsTaken) or {}
+    state.cards=#options.taken
     local character=player.Character
     local root=character and character:FindFirstChild("HumanoidRootPart")
     local humanoid=character and character:FindFirstChildOfClass("Humanoid")

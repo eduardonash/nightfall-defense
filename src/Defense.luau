@@ -1,8 +1,20 @@
 local Defense = {}
 local priority = {"might","frenzy","finisher","quickcast","fortitude","reinforcements"}
 
-function Defense.card(offer, preferred)
+function Defense.card(offer, preferred, config, taken)
     if not offer or offer.chosen or not offer.runId or not offer.wave or not offer.choices then return end
+    if config then
+        local first=config.CardStrategy=="adaptive" and config.CollectFirst
+        for _,id in ipairs(config.CardPriority) do
+            if first and table.find(first,id) and not table.find(taken or {},id) and table.find(offer.choices,id) then
+                return id
+            end
+        end
+        for _,id in ipairs(config.CardPriority) do
+            if table.find(offer.choices,id) then return id end
+        end
+        return offer.choices[1]
+    end
     if preferred and table.find(offer.choices,preferred) then return preferred end
     for _,id in ipairs(priority) do
         if table.find(offer.choices,id) then return id end
@@ -19,7 +31,7 @@ function Defense.action(v, wave, offer, available, now, outcome, occupied)
     if (v.forfeitWave or 0)>0 and wave and wave>=v.forfeitWave then return "forfeit" end
     if offer and not offer.chosen then
         if v.defenseCards then
-            local card=Defense.card(offer,v.defensePreferred)
+            local card=Defense.card(offer,v.defensePreferred,v.cardConfig,v.taken)
             if card then return "card",card end
         end
         return

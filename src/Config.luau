@@ -1,5 +1,21 @@
 local Config = {}
+local cards={"might","frenzy","quickcast","finisher","reinforcements","fortitude"}
+local function normalize(list,key)
+    local result={}
+    for i,name in pairs(list) do
+        assert(type(i)=="number" and i>=1 and i%1==0 and type(name)=="string","Expected a list in "..key)
+        local id=name:lower()
+        assert(table.find(cards,id),"Unknown card in "..key..": "..name)
+        result[i]=id
+    end
+    local unique={}
+    for _,id in ipairs(result) do
+        if not table.find(unique,id) then table.insert(unique,id) end
+    end
+    return unique
+end
 local defaults = {
+    CardStrategy="Adaptive",CollectFirst={"might","frenzy","quickcast","finisher"},CardPriority=cards,
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
     AutoPickCards=true, PreferredCard="Might", BossGuardMinHP=1e6, WaitForBossGuard=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
@@ -20,6 +36,18 @@ function Config.read(raw)
     assert(c.ForfeitWave>=0 and c.ForfeitWave%1==0,"ForfeitWave must be a nonnegative integer")
     c.PreferredCard=string.lower(c.PreferredCard)
     assert(table.find({"might","fortitude","quickcast","reinforcements","frenzy","finisher","auto"},c.PreferredCard),"Unknown PreferredCard")
+    if raw and raw.PreferredCard and not raw.CardStrategy and not raw.CardPriority and not raw.CollectFirst then
+        c.CardStrategy="Priority"
+        c.CardPriority={"might","frenzy","finisher","quickcast","fortitude","reinforcements"}
+        if c.PreferredCard~="auto" then table.insert(c.CardPriority,1,c.PreferredCard) end
+    end
+    c.CardStrategy=c.CardStrategy:lower()
+    assert(c.CardStrategy=="adaptive" or c.CardStrategy=="priority","Use Adaptive or Priority for CardStrategy")
+    c.CollectFirst=normalize(c.CollectFirst,"CollectFirst")
+    c.CardPriority=normalize(c.CardPriority,"CardPriority")
+    for _,id in ipairs(cards) do
+        if not table.find(c.CardPriority,id) then table.insert(c.CardPriority,id) end
+    end
     return c
 end
 

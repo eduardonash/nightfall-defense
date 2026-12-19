@@ -53,7 +53,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.6",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.7",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -78,7 +78,7 @@ function state.stop(reason)
     if view then view.destroy() end
     if performance then performance:destroy() end
 end
-local options={defense=true,forfeitWave=config.ForfeitWave,defenseCards=config.AutoPickCards,defensePreferred=config.PreferredCard,
+local options={defense=true,forfeitWave=config.ForfeitWave,defenseCards=config.AutoPickCards,cardConfig=config,
     defenseWaves=config.AutoNextWave,defenseRetry=config.AutoRetry}
 local run={}
 local target,since,lastOrder,nextTick=nil,0,-10,0
@@ -235,7 +235,8 @@ local function tick(now)
     state.best=math.max(wave,state.best)
     state.lives=peek(globals.DefenseLives)
     state.cap=peek(globals.DefenseMaxLives)
-    state.cards=#(peek(globals.DefenseCardsTaken) or {})
+    options.taken=peek(globals.DefenseCardsTaken) or {}
+    state.cards=#options.taken
     local character=player.Character
     local root=character and character:FindFirstChild("HumanoidRootPart")
     local humanoid=character and character:FindFirstChildOfClass("Humanoid")
