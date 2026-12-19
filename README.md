@@ -1,6 +1,6 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.8
+Standalone Defense runner for Anime Champions X · v1.0.9
 
 The quick-copy loader targets both wave 20 Gem Chests before forfeiting. It requires two distinct chests, no surviving chest, and at least 10,000 additional gems confirmed for 0.65 seconds. If confirmation is missing after 60 seconds, normal combat resumes without forcing an unverified exit. Starting midway through wave 20 can prevent confirmation. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
@@ -22,7 +22,7 @@ One embed per run reports victory, defeat or a forfeit request, wave, crystal he
 
 Start from the overworld or an active Defense match. With AutoEnter enabled, the runner requests a solo match or readies your existing Defense party. It waits if your lobby is for another activity. Teleport continuation needs executor queue support. If unavailable, run the loader again after entering Defense.
 
-With CollectGemChests enabled, a targetable Gem Chest takes priority even during combat. Once no chests remain, the runner targets enemies nearest the crystal with a 24-stud margin for the current target. It rechecks a new target 0.15 seconds after moving over 40 studs and keeps at least one second between attack orders.
+With CollectGemChests enabled, a targetable Gem Chest takes priority even during combat. Next it attacks bosses and minibosses immediately, then regular enemies closest to the crystal. Distance to the crystal breaks ties within each group. It rechecks a new target 0.15 seconds after moving over 40 studs and keeps at least one second between attack orders.
 
 | DefenseConfig | Default | Behavior |
 | --- | --- | --- |
@@ -40,8 +40,7 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | CollectFirst | Might, Frenzy, Quickcast, Finisher | Cards to collect once each per run. |
 | CardPriority | Might, Frenzy, Quickcast, Finisher, Reinforcements, Fortitude | Break ties and choose repeats. Omitted cards are appended in default order. |
 
-| BossGuardMinHP | `"1m"` | Only wait for bosses and minibosses at or above this maximum HP. Accepts numbers or shorthand like `"750k"`, `"1.5m"` and `"2B"`. Zero includes every boss. |
-| WaitForBossGuard | true | Wait for qualifying bosses to reach a living guard. Continue clearing Gem Chests and ordinary enemies. Engage immediately without guards or within 290 studs of the crystal. |
+| BossPriority | true | Prioritize bosses and minibosses after Gem Chests. Disable to rank all enemies by crystal distance. Guard placement is independent. |
 | AutoGuards | true | Place reserves up to current capacity, including new Reinforcements slots. |
 | AutoAbilities | true | Cast ready abilities during combat. |
 | AbilitiesOnGuardBreak | false | Restrict casts to a broken guard. |

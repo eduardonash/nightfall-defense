@@ -53,7 +53,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.8",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.9",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -110,10 +110,8 @@ report=function(outcome)
     stats()
     webhook:report(outcome,os.clock())
 end
-local released={}
 local function reset()
     gate=Session.newGate()
-    table.clear(released)
     stats()
     webhook:reset(os.clock())
     run.snapshot=nil
@@ -149,7 +147,6 @@ local function enter(now)
     else state.status="Waiting for party" end
 end
 local defs=require(R.Shared.CharacterDefs)
-local intercept=require(R.Config.DefenseMode.Outposts).INTERCEPT_REACH
 local function findPack(root)
     local entity
     for id,owner in world:query(C.Player) do if owner==player then entity=id;break end end
@@ -159,34 +156,20 @@ local function findPack(root)
     local best
     state.enemies=0
     local groups=packs.activeSummaries()
-    local guardsHere,waiting={},nil
-    for id in pairs(released) do if not groups[id] then released[id]=nil end end
-    if config.WaitForBossGuard then
-        for id in world:query(C.OutpostPlayer) do
-            local group=groups[id]
-            if group and not world:has(id,C.OutpostBenched) then
-                for _,unit in ipairs(group.members) do
-                    if (world:get(unit,C.CurrentHealth) or 0)>0 and not world:has(unit,C.OutpostBenched) then
-                        table.insert(guardsHere,world:get(unit,C.Position) or group.centroid)
-                    end
-                end
-            end
-        end
-    end
     for id,summary in pairs(groups) do
         if not summary.centroid or world:get(id,C.PackWorld)~=nil then continue end
         local first,count=nil,0
-        local bosses={}
+        local boss=false
         for _,unit in ipairs(summary.members) do
             local hp=world:get(unit,C.CurrentHealth)
             if (hp==nil or hp>0) and world:has(unit,C.Targetable) and not world:has(unit,C.Sealed)
                 and not world:has(unit,C.OtherWorld) and teams.areEntitiesHostile(entity,unit) then
                 first=first or unit
-                if #guardsHere>0 and not released[id] then
+                if config.BossPriority and not boss then
                     local kind=world:get(unit,C.Character)
-                    if kind and Defense.isBoss(defs.get(kind),defs.ENEMY_RANK_LADDER.champion.powerRank)
-                        and Defense.meetsGuardHP(world:get(unit,C.MaxHealth),config.BossGuardMinHP) then
-                        table.insert(bosses,world:get(unit,C.Position) or summary.centroid)
+                    if kind and Defense.isBoss(defs.get(kind),defs.ENEMY_RANK_LADDER.champion.powerRank) then
+                        boss=true
+                        first=unit
                     end
                 end
                 count+=1
@@ -197,20 +180,13 @@ local function findPack(root)
         local chest=kind=="defense_gem_chest"
         if chest and not config.CollectGemChests and not (protect and state.wave==20) then continue end
         if not chest then state.enemies+=count end
-        if #bosses>0 then
-            if Defense.waitGuard(bosses,guardsHere,intercept,goal) then
-                waiting={pos=bosses[1],label=world:get(first,C.DisplayName) or tostring(kind)}
-                continue
-            end
-            released[id]=true
-        end
         local pos=summary.centroid
         local distance=(pos-root.Position).Magnitude
-        best=Defense.pick(best,{id=id,pos=pos,distance=distance,chest=chest,
+        best=Defense.pick(best,{id=id,pos=pos,distance=distance,chest=chest,boss=boss,
             label=world:get(first,C.DisplayName) or tostring(kind),
             threat=goal and (pos-goal).Magnitude or distance},target)
     end
-    return best,true,waiting
+    return best,true
 end
 local function fight(enemy,root,character,now)
     if target~=enemy.id then target,since=enemy.id,now end
@@ -250,8 +226,8 @@ local function tick(now)
     local character=player.Character
     local root=character and character:FindFirstChild("HumanoidRootPart")
     local humanoid=character and character:FindFirstChildOfClass("Humanoid")
-    local best,ready,waiting
-    if root and humanoid and humanoid.Health>0 then best,ready,waiting=findPack(root) end
+    local best,ready
+    if root and humanoid and humanoid.Health>0 then best,ready=findPack(root) end
     local pending=protect and wave>=20 and not gate.paid
     if pending then
         local items=peek(data.Fusion.Items)
@@ -273,10 +249,10 @@ local function tick(now)
         pending=not gate.paid
     end
     options.forfeitWave=pending and 0 or config.ForfeitWave
-    local label,ended,leaving=defense:update(options,now,run,pending or not ready or best~=nil or waiting~=nil)
+    local label,ended,leaving=defense:update(options,now,run,pending or not ready or best~=nil)
     state.lastAction=defense.last
     if guards and ready and not ended and not leaving and (state.lives or 0)>0 then
-        local ok,err=pcall(guards.step,guards,now,run.snapshot,best or waiting,character)
+        local ok,err=pcall(guards.step,guards,now,run.snapshot,best,character)
         if ok and err then state.status=state.guardStatus;nextTick=now+.25;return end
         if not ok then state.guardError=tostring(err);state.guardStatus="Guards unavailable";guards=nil end
     end
@@ -297,7 +273,6 @@ local function tick(now)
         target=nil
         state.status=gate.count<2 and "Waiting for both Gem Chests" or "Confirming 10k gem payout"
     elseif best then fight(best,root,character,now)
-    elseif waiting then target=nil;state.status="Waiting for guard: "..waiting.label
     else target=nil;state.status=label:match(".* | (.+)$") or "Waiting for enemies" end
 end
 local function init()

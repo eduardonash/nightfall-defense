@@ -17,22 +17,18 @@ end
 local defaults = {
     CardStrategy="Adaptive",CollectFirst={"might","frenzy","quickcast","finisher"},CardPriority=cards,
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
-    AutoPickCards=true, PreferredCard="Might", BossGuardMinHP=1e6, WaitForBossGuard=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
+    AutoPickCards=true, PreferredCard="Might", BossPriority=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
     CollectChestsBeforeForfeit=true, PreserveSessionStats=true,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
 }
 function Config.read(raw)
     local c=table.clone(defaults)
     for k,v in pairs(raw or {}) do
-        if k=="BossGuardMinHP" and type(v)=="string" then
-            local number,suffix=v:lower():match("^%s*(%d+%.?%d*)%s*([kmb]?)%s*$")
-            assert(number,"BossGuardMinHP expects a number or shorthand such as 1m")
-            v=tonumber(number)*(({k=1e3,m=1e6,b=1e9})[suffix] or 1)
-        end
+        -- Ignore retired keys in older private loaders.
+        if k=="BossGuardMinHP" or k=="WaitForBossGuard" then continue end
         assert(type(v)==type(defaults[k]), "Check DefenseConfig."..tostring(k))
         c[k]=v
     end
-    assert(c.BossGuardMinHP>=0 and c.BossGuardMinHP<math.huge,"Invalid BossGuardMinHP")
     assert(c.FPSCap>=0 and c.FPSCap<=1000 and c.FPSCap%1==0,"Invalid FPSCap")
     assert(c.ForfeitWave>=0 and c.ForfeitWave%1==0,"ForfeitWave must be a nonnegative integer")
     c.PreferredCard=string.lower(c.PreferredCard)

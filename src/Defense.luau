@@ -58,28 +58,13 @@ function Defense.isBoss(def,championRank)
     return def and not def.object and (def.class=="Boss" or (def.enemyRank or 0)>=championRank)
 end
 
-function Defense.meetsGuardHP(maxHP,minimum)
-    return minimum==0 or (type(maxHP)=="number" and maxHP>=minimum)
-end
-
-function Defense.waitGuard(positions,guards,reach,goal)
-    if #positions==0 or #guards==0 then return false end
-    for _,pos in ipairs(positions) do
-        -- Beyond the lane merge, intercept even if the lane was unguarded.
-        if goal and (pos-goal).Magnitude<=290 then return false end
-        for _,guard in ipairs(guards) do
-            if (pos-guard).Magnitude<=reach then return false end
-        end
-    end
-    return true
-end
-
 function Defense.pick(best, candidate, current)
     if not best then return candidate end
     if candidate.chest ~= best.chest then return candidate.chest and candidate or best end
-    local a = candidate.threat - (candidate.id == current and 24 or 0)
-    local b = best.threat - (best.id == current and 24 or 0)
-    if a ~= b then return a < b and candidate or best end
+    if candidate.boss ~= best.boss then return candidate.boss and candidate or best end
+    if candidate.threat ~= best.threat then return candidate.threat < best.threat and candidate or best end
+    if best.id==current then return best end
+    if candidate.id==current then return candidate end
     if candidate.distance < best.distance then return candidate end
     return best
 end
