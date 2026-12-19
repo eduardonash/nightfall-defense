@@ -1,7 +1,7 @@
 local Config = {}
 local defaults = {
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
-    AutoPickCards=true, PreferredCard="Might", AutoAbilities=true, AbilitiesOnGuardBreak=false,
+    AutoPickCards=true, PreferredCard="Might", AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
 }
 function Config.read(raw)

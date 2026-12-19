@@ -49,6 +49,7 @@ function Overlay.new(parent, state, toggle, pause, stop)
         rows[i]=text(panel,215,y,150,26,14,"AAC1DA","")
         rows[i].TextXAlignment=Enum.TextXAlignment.Right
     end
+    local guards=text(panel,0,193,410,16,12,"79E4BE","")
     local footer=text(panel,0,319,410,27,14,"A9B3CB","")
     local controls=node("Frame",gui,-12,10,278,32)
     controls.AnchorPoint=Vector2.new(1,0)
@@ -81,6 +82,7 @@ function Overlay.new(parent, state, toggle, pause, stop)
             row.Text=amount(n).."   ·   "..amount(n*3600/math.max(1,elapsed)).."/h"
         end
         delivery.Text=state.webhookStatus~="Off" and ("Discord · "..state.webhookStatus) or ""
+        guards.Text=state.guardStatus or ""
         footer.Text=string.format("%d runs finished    ·    %02d:%02d:%02d",state.runs,elapsed//3600,elapsed//60%60,elapsed%60)
     end
     gui.Parent=parent

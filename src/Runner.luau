@@ -53,13 +53,13 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.2",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.3",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
 local links={}
 local function connect(signal,fn) table.insert(links,signal:Connect(fn)) end
-local view,performance
+local view,performance,guards
 local renderingOff=false
 local function showOverlay(hidden)
     if hidden and not renderingOff then renderingOff=pcall(runService.Set3dRenderingEnabled,runService,false)
@@ -209,6 +209,11 @@ local function tick(now)
     if root and humanoid and humanoid.Health>0 then best,ready=findPack(root) end
     local label,ended,leaving=defense:update(options,now,run,not ready or best~=nil)
     state.lastAction=defense.last
+    if guards and ready and not ended and not leaving and (state.lives or 0)>0 then
+        local ok,err=pcall(guards.step,guards,now,run.snapshot,best,character)
+        if ok and err then state.status=state.guardStatus;nextTick=now+.25;return end
+        if not ok then state.guardError=tostring(err);state.guardStatus="Guards unavailable";guards=nil end
+    end
     if leaving then
         target=nil
         state.status="Forfeiting at wave "..wave
@@ -234,6 +239,10 @@ local function init()
         meshPerformance=Enum.RenderFidelity.Performance,smooth=Enum.Material.SmoothPlastic,pause=task.wait,
         quality=function()return settings().Rendering,Enum.QualityLevel.Level01 end,
     })
+    if config.AutoGuards then
+        local ok,result=pcall(embedded.Guards().new,R,peek,network,connect,state)
+        if ok then guards=result else state.guardError=tostring(result);state.guardStatus="Guards unavailable" end
+    end
     connect(network.MatchResults_Snapshot.OnClientEvent,function(value)run.snapshot=value end)
     connect(network.Gamemode_RunReset.OnClientEvent,reset)
     if type(queue)=="function" then

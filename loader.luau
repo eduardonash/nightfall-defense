@@ -7,6 +7,7 @@ getgenv().DefenseConfig = {
     AutoNextWave = true,             -- wait for threats, chests and drafts
     AutoPickCards = true,
     PreferredCard = "Might",         -- Might, Frenzy, Finisher, Quickcast, Fortitude, Reinforcements
+    AutoGuards = true,              -- place the best available reserves at outposts
     AutoAbilities = true,
     AbilitiesOnGuardBreak = false,
     CollectGemChests = true,         -- enemies always come first

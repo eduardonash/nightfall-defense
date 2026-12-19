@@ -1,6 +1,6 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.2
+Standalone Defense runner for Anime Champions X · v1.0.3
 
 The quick-copy loader forfeits at the start of wave 24, after clearing 23. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
@@ -10,7 +10,7 @@ The quick-copy loader forfeits at the start of wave 24, after clearing 23. Set `
 loadstring(game:HttpGet("https://raw.githubusercontent.com/eduardonash/nightfall-defense/main/loader.luau", true))()
 ```
 
-For custom settings, copy [loader.luau](loader.luau) and edit the values before running it. The quick copy uses defaults. No Hub or Raid Runner download is required. Starting Defense replaces an active Nightfall Hub or Raid Runner. It uses the champions and guards you have selected in game.
+For custom settings, copy [loader.luau](loader.luau) and edit the values before running it. The quick copy uses defaults. No Hub or Raid Runner download is required. Starting Defense replaces an active Nightfall Hub or Raid Runner. It uses your equipped team and Defense reserves. AutoGuards ranks available reserves with the game�s ChampionRanking function. It visits uncovered outposts first, favoring the lane closest to the current threat. Existing guards stay in place. If loaded mid-run, it may need to wait for a run ID from a snapshot, card draft or reset.
 
 ### Discord webhook
 
@@ -35,6 +35,7 @@ The runner prioritizes live enemies near the crystal, gives the current target a
 | AutoNextWave | true | Request the next unlocked wave after targets and pending drafts clear. The game can still advance automatically. |
 | AutoPickCards | true | Disable for manual drafting. |
 | PreferredCard | Might | Pick when offered. Auto falls back in order to Might, Frenzy, Finisher, Quickcast, Fortitude and Reinforcements. |
+| AutoGuards | true | Place reserves up to current capacity, including new Reinforcements slots. |
 | AutoAbilities | true | Cast ready abilities during combat. |
 | AbilitiesOnGuardBreak | false | Restrict casts to a broken guard. |
 | CollectGemChests | true | Attack Defense Gem Chests. No keys or currency are spent. |
