@@ -38,7 +38,6 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | CollectFirst | Might, Frenzy, Quickcast, Finisher | Cards to collect once each per run. |
 | CardPriority | Might, Frenzy, Quickcast, Finisher, Reinforcements, Fortitude | Break ties and choose repeats. Omitted cards are appended in default order. |
 
-If no missing card is offered, Adaptive follows CardPriority and checks again next draft. Once all four are collected it stacks Might whenever offered. The game controls which cards appear. Wave 24 forfeit can end the run before repeats. Legacy PreferredCard-only configs retain their original fixed preference.
 | BossGuardMinHP | `"1m"` | Only wait for bosses and minibosses at or above this maximum HP. Accepts numbers or shorthand like `"750k"`, `"1.5m"` and `"2B"`. Zero includes every boss. |
 | WaitForBossGuard | true | Wait for qualifying bosses to reach a living guard. Continue clearing Gem Chests and ordinary enemies. Engage immediately without guards or within 290 studs of the crystal. |
 | AutoGuards | true | Place reserves up to current capacity, including new Reinforcements slots. |
@@ -48,6 +47,8 @@ If no missing card is offered, Adaptive follows CardPriority and checks again ne
 | BoostFPS | true | Reduce visual effects in batches and restore them on stop. |
 | FPSCap | 0 | Zero preserves the current limit. |
 | BlackScreenOverlay | true | Show stats and suspend 3D rendering where supported. |
+
+If no missing card is offered, Adaptive follows CardPriority and checks again next draft. Once all four are collected it stacks Might whenever offered. The game controls which cards appear. Wave 24 forfeit can end the run before repeats. Legacy PreferredCard-only configs retain their original fixed preference.
 
 **Show game** restores the game view while combat continues. **Pause** suspends runner actions. **Stop** disconnects the runner and restores visuals. Game timers and previously issued orders remain active. The overlay reports net inventory changes and hourly estimates for the current server session. Same-server retries keep session totals.
 
