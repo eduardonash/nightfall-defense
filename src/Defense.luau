@@ -42,6 +42,22 @@ function Defense.crystal(map)
     return goal and goal.Position
 end
 
+function Defense.isBoss(def,championRank)
+    return def and not def.object and (def.class=="Boss" or (def.enemyRank or 0)>=championRank)
+end
+
+function Defense.waitGuard(positions,guards,reach,goal)
+    if #positions==0 or #guards==0 then return false end
+    for _,pos in ipairs(positions) do
+        -- Beyond the lane merge, intercept even if the lane was unguarded.
+        if goal and (pos-goal).Magnitude<=290 then return false end
+        for _,guard in ipairs(guards) do
+            if (pos-guard).Magnitude<=reach then return false end
+        end
+    end
+    return true
+end
+
 function Defense.pick(best, candidate, current)
     if not best then return candidate end
     if candidate.chest ~= best.chest then return candidate.chest and candidate or best end
