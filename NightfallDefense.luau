@@ -97,10 +97,15 @@ function Defense.isBoss(def,championRank)
     return def and not def.object and (def.class=="Boss" or (def.enemyRank or 0)>=championRank)
 end
 
+function Defense.isElite(def,eliteRank)
+    return def and not def.object and (def.enemyRank or 0)==eliteRank
+end
+
 function Defense.pick(best, candidate, current)
     if not best then return candidate end
     if candidate.chest ~= best.chest then return candidate.chest and candidate or best end
     if candidate.boss ~= best.boss then return candidate.boss and candidate or best end
+    if candidate.elite ~= best.elite then return candidate.elite and candidate or best end
     if candidate.threat ~= best.threat then return candidate.threat < best.threat and candidate or best end
     if best.id==current then return best end
     if candidate.id==current then return candidate end
@@ -798,7 +803,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.9",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.10",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -904,7 +909,7 @@ local function findPack(root)
     for id,summary in pairs(groups) do
         if not summary.centroid or world:get(id,C.PackWorld)~=nil then continue end
         local first,count=nil,0
-        local boss=false
+        local boss,elite=false,false
         for _,unit in ipairs(summary.members) do
             local hp=world:get(unit,C.CurrentHealth)
             if (hp==nil or hp>0) and world:has(unit,C.Targetable) and not world:has(unit,C.Sealed)
@@ -912,8 +917,13 @@ local function findPack(root)
                 first=first or unit
                 if config.BossPriority and not boss then
                     local kind=world:get(unit,C.Character)
-                    if kind and Defense.isBoss(defs.get(kind),defs.ENEMY_RANK_LADDER.champion.powerRank) then
-                        boss=true
+                    local def=kind and defs.get(kind)
+                    local ranks=defs.ENEMY_RANK_LADDER
+                    if Defense.isBoss(def,ranks.champion.powerRank) then
+                        boss,elite=true,false
+                        first=unit
+                    elseif not elite and Defense.isElite(def,ranks.elite.powerRank) then
+                        elite=true
                         first=unit
                     end
                 end
@@ -927,7 +937,7 @@ local function findPack(root)
         if not chest then state.enemies+=count end
         local pos=summary.centroid
         local distance=(pos-root.Position).Magnitude
-        best=Defense.pick(best,{id=id,pos=pos,distance=distance,chest=chest,boss=boss,
+        best=Defense.pick(best,{id=id,pos=pos,distance=distance,chest=chest,boss=boss,elite=elite,
             label=world:get(first,C.DisplayName) or tostring(kind),
             threat=goal and (pos-goal).Magnitude or distance},target)
     end

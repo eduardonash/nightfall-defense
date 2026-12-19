@@ -58,10 +58,15 @@ function Defense.isBoss(def,championRank)
     return def and not def.object and (def.class=="Boss" or (def.enemyRank or 0)>=championRank)
 end
 
+function Defense.isElite(def,eliteRank)
+    return def and not def.object and (def.enemyRank or 0)==eliteRank
+end
+
 function Defense.pick(best, candidate, current)
     if not best then return candidate end
     if candidate.chest ~= best.chest then return candidate.chest and candidate or best end
     if candidate.boss ~= best.boss then return candidate.boss and candidate or best end
+    if candidate.elite ~= best.elite then return candidate.elite and candidate or best end
     if candidate.threat ~= best.threat then return candidate.threat < best.threat and candidate or best end
     if best.id==current then return best end
     if candidate.id==current then return candidate end

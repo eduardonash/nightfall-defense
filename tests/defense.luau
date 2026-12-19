@@ -15,8 +15,8 @@ assert(D.lobby(l,false,{},true)=="ready")
 assert(D.lobby(l,true,{},true)=="wait")
 assert(D.lobby(l,false,{why_not="unready"},true)=="wait")
 assert(D.lobby({gamemodeId="raid"},false,{},true)=="other")
-local mob={id=1,boss=false,chest=false,threat=80,distance=12}
-local boss={id=2,boss=true,chest=false,threat=100,distance=400}
+local mob={id=1,boss=false,chest=false,elite=false,threat=80,distance=12}
+local boss={id=2,boss=true,chest=false,elite=false,threat=100,distance=400}
 local chest={id=3,chest=true,threat=1,distance=1}
 assert(D.pick(boss,mob,2)==boss)
 chest.threat=500
@@ -26,6 +26,12 @@ assert(D.pick(chest,boss,3)==chest)
 assert(D.pick(boss,chest,2)==chest)
 assert(D.pick(mob,boss,1)==boss)
 assert(D.pick(boss,mob,1)==boss)
+local elite={id=4,boss=false,elite=true,chest=false,threat=90,distance=100}
+assert(D.pick(mob,elite,1)==elite and D.pick(elite,mob,1)==elite)
+assert(D.pick(boss,elite,4)==boss and D.pick(elite,boss,4)==boss)
+assert(D.pick(elite,chest,4)==chest)
+assert(D.isElite({enemyRank=4},4) and not D.isElite({enemyRank=1.9},4))
+assert(not D.isElite({object=true,enemyRank=4},4))
 boss.boss=false
 assert(D.pick(boss,mob,2)==mob)
 assert(D.pick(mob,boss,2)==mob)

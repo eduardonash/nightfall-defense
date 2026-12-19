@@ -1,6 +1,6 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.9
+Standalone Defense runner for Anime Champions X · v1.0.10
 
 The quick-copy loader targets both wave 20 Gem Chests before forfeiting. It requires two distinct chests, no surviving chest, and at least 10,000 additional gems confirmed for 0.65 seconds. If confirmation is missing after 60 seconds, normal combat resumes without forcing an unverified exit. Starting midway through wave 20 can prevent confirmation. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
@@ -40,7 +40,7 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | CollectFirst | Might, Frenzy, Quickcast, Finisher | Cards to collect once each per run. |
 | CardPriority | Might, Frenzy, Quickcast, Finisher, Reinforcements, Fortitude | Break ties and choose repeats. Omitted cards are appended in default order. |
 
-| BossPriority | true | Prioritize bosses and minibosses after Gem Chests. Disable to rank all enemies by crystal distance. Guard placement is independent. |
+| BossPriority | true | Target Gem Chests first, then bosses (including Boss-class minibosses), then Elites, then regular enemies. Within a tier, target the pack closest to the crystal. Disable to rank all enemies by crystal distance. Guard placement is independent. |
 | AutoGuards | true | Place reserves up to current capacity, including new Reinforcements slots. |
 | AutoAbilities | true | Cast ready abilities during combat. |
 | AbilitiesOnGuardBreak | false | Restrict casts to a broken guard. |
