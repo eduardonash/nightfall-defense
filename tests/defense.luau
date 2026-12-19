@@ -19,8 +19,11 @@ local mob={id=1,chest=false,threat=80,distance=12}
 local boss={id=2,chest=false,threat=100,distance=400}
 local chest={id=3,chest=true,threat=1,distance=1}
 assert(D.pick(boss,mob,2)==boss)
-assert(D.pick(chest,mob,3)==mob)
-assert(D.pick(mob,chest,3)==mob)
+chest.threat=500
+assert(D.pick(chest,mob,1)==chest)
+assert(D.pick(mob,chest,1)==chest)
+assert(D.pick(chest,boss,3)==chest)
+assert(D.pick(D.pick(nil,boss,3),mob,3)==mob)
 mob.threat=35
 assert(D.pick(boss,mob,2)==mob)
 assert(D.settle(45,10,10,7)==10.15)

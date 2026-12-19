@@ -1,6 +1,6 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.3
+Standalone Defense runner for Anime Champions X · v1.0.4
 
 The quick-copy loader forfeits at the start of wave 24, after clearing 23. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
@@ -22,7 +22,7 @@ One embed per run reports victory, defeat or a forfeit request, wave, crystal he
 
 Start from the overworld or an active Defense match. With AutoEnter enabled, the runner requests a solo match or readies your existing Defense party. It waits if your lobby is for another activity. Teleport continuation needs executor queue support. If unavailable, run the loader again after entering Defense.
 
-The runner prioritizes live enemies near the crystal, gives the current target a 24-stud margin and attacks Gem Chests after threats. It rechecks a new target 0.15 seconds after moving over 40 studs and keeps at least one second between attack orders.
+With CollectGemChests enabled, a targetable Gem Chest takes priority even during combat. Once no chests remain, the runner targets enemies nearest the crystal with a 24-stud margin for the current target. It rechecks a new target 0.15 seconds after moving over 40 studs and keeps at least one second between attack orders.
 
 | DefenseConfig | Default | Behavior |
 | --- | --- | --- |

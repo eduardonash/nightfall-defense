@@ -44,7 +44,7 @@ end
 
 function Defense.pick(best, candidate, current)
     if not best then return candidate end
-    if candidate.chest ~= best.chest then return candidate.chest and best or candidate end
+    if candidate.chest ~= best.chest then return candidate.chest and candidate or best end
     local a = candidate.threat - (candidate.id == current and 24 or 0)
     local b = best.threat - (best.id == current and 24 or 0)
     if a ~= b then return a < b and candidate or best end
