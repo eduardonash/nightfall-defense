@@ -1,8 +1,8 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.7
+Standalone Defense runner for Anime Champions X · v1.0.8
 
-The quick-copy loader forfeits at the start of wave 24, after clearing 23. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
+The quick-copy loader targets both wave 20 Gem Chests before forfeiting. It requires two distinct chests, no surviving chest, and at least 10,000 additional gems confirmed for 0.65 seconds. If confirmation is missing after 60 seconds, normal combat resumes without forcing an unverified exit. Starting midway through wave 20 can prevent confirmation. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
 ### Quick copy
 
@@ -16,7 +16,7 @@ For custom settings, copy [loader.luau](loader.luau) and edit the values before 
 
 Set `WebhookURL` in a private copy of the loader. Leave it empty to disable delivery. Keep the URL secret, including in any shared executor logs or teleport scripts. The runner carries the URL through the teleport queue.
 
-One embed per run reports victory, defeat or a forfeit request, wave, crystal health, upgrade count, duration and net Defense Crystal, gem and gold changes. Totals and hourly estimates cover the current server session. A forfeit report is sent when the request goes out, before the server confirms departure. A fast teleport can interrupt delivery. Check the overlay for Discord status. The runner retries a short Discord rate limit once and does not retry ambiguous network failures.
+One embed per run reports victory, defeat or a forfeit request, wave, crystal health, upgrade count, duration and net Defense Crystal, gem and gold changes. Totals and hourly estimates cover the current runner session, including queued teleports by default. A forfeit report is sent when the request goes out, before the server confirms departure. A fast teleport can interrupt delivery. Check the overlay for Discord status. The runner retries a short Discord rate limit once and does not retry ambiguous network failures.
 
 ### Running Defense
 
@@ -31,7 +31,9 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | StartPaused | false | Wait for Start before queuing or fighting. |
 | AutoEnter | true | Set false to join Defense manually. |
 | AutoRetry | true | Vote once after results. Party votes may affect the outcome. |
-| ForfeitWave | 24 in loader | Leave when this wave starts or immediately if already past it. Zero disables the cutoff. |
+| ForfeitWave | 20 in loader | Zero disables forfeits. Other waves trigger immediate departure. |
+| CollectChestsBeforeForfeit | true | Require both payouts at wave 20. Overrides CollectGemChests on that wave. False leaves immediately. |
+| PreserveSessionStats | true | Carry the timer, run count, best wave and net currency totals through queued teleports. A fresh manual launch starts a new session. |
 | AutoNextWave | true | Request the next unlocked wave after targets and pending drafts clear. The game can still advance automatically. |
 | AutoPickCards | true | Disable for manual drafting. |
 | CardStrategy | Adaptive | Adaptive picks missing CollectFirst cards first. Priority always picks the highest ranked offer. |
@@ -48,9 +50,9 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | FPSCap | 0 | Zero preserves the current limit. |
 | BlackScreenOverlay | true | Show stats and suspend 3D rendering where supported. |
 
-If no missing card is offered, Adaptive follows CardPriority and checks again next draft. Once all four are collected it stacks Might whenever offered. The game controls which cards appear. Wave 24 forfeit can end the run before repeats. Legacy PreferredCard-only configs retain their original fixed preference.
+If no missing card is offered, Adaptive follows CardPriority and checks again next draft. Once all four are collected it stacks Might whenever offered. The game controls which cards appear. Wave 20 forfeit can end the run before repeats. Legacy PreferredCard-only configs retain their original fixed preference.
 
-**Show game** restores the game view while combat continues. **Pause** suspends runner actions. **Stop** disconnects the runner and restores visuals. Game timers and previously issued orders remain active. The overlay reports net inventory changes and hourly estimates for the current server session. Same-server retries keep session totals.
+**Show game** restores the game view while combat continues. **Pause** suspends runner actions. **Stop** disconnects the runner and restores visuals. Game timers and previously issued orders remain active. The overlay reports net inventory changes and hourly estimates for the current runner session, including queued teleports by default. Same-server retries keep session totals.
 
 ### Development
 

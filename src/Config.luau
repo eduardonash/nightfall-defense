@@ -18,6 +18,7 @@ local defaults = {
     CardStrategy="Adaptive",CollectFirst={"might","frenzy","quickcast","finisher"},CardPriority=cards,
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
     AutoPickCards=true, PreferredCard="Might", BossGuardMinHP=1e6, WaitForBossGuard=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
+    CollectChestsBeforeForfeit=true, PreserveSessionStats=true,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
 }
 function Config.read(raw)
@@ -51,13 +52,14 @@ function Config.read(raw)
     return c
 end
 
-function Config.queue(config, http, gameId)
+function Config.queue(config, http, gameId, saved)
     return string.format([[
 if not game:IsLoaded() then game.Loaded:Wait() end
 local env=getgenv()
 if game.GameId~=%d or env.AnimeChampionsDashboard or (env.NightfallRunner and not env.NightfallRunner.stopped) then return end
+env.NightfallDefenseSession=%s
 env.DefenseConfig=game:GetService("HttpService"):JSONDecode(%q)
 loadstring(game:HttpGet("https://raw.githubusercontent.com/eduardonash/nightfall-defense/main/NightfallDefense.luau",true))()
-]],gameId,http:JSONEncode(config))
+]],gameId,saved and string.format('game:GetService("HttpService"):JSONDecode(%q)',http:JSONEncode(saved)) or "nil",http:JSONEncode(config))
 end
 return Config

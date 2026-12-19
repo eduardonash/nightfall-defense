@@ -53,7 +53,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.7",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.8",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -85,7 +85,13 @@ local target,since,lastOrder,nextTick=nil,0,-10,0
 local nextLobby,finished,queued=0,false,false
 local queue=queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
 local ids={"defense_crystals","gems","gold"}
-local baseline={}
+local Session=embedded.Session()
+local function wall() return DateTime.now().UnixTimestampMillis/1000 end
+local saved=env.NightfallDefenseSession
+env.NightfallDefenseSession=nil
+local baseline=Session.restore(state,config.PreserveSessionStats and saved,os.clock(),wall())
+local gate=Session.newGate()
+local protect=config.ForfeitWave==20 and config.CollectChestsBeforeForfeit
 local function stats()
     local items=peek(data.Fusion.Items)
     if not items then return end
@@ -95,14 +101,18 @@ local function stats()
         state.gains[i]=n-baseline[i]
     end
 end
+stats()
 local webhook=embedded.Webhook().new(state,config.WebhookURL,request or http_request or (syn and syn.request),
     game:GetService("HttpService"),task.spawn,task.wait)
+webhook:reset(os.clock())
 report=function(outcome)
+    if not finished then state.runs+=1;finished=true end
     stats()
     webhook:report(outcome,os.clock())
 end
 local released={}
 local function reset()
+    gate=Session.newGate()
     table.clear(released)
     stats()
     webhook:reset(os.clock())
@@ -185,7 +195,7 @@ local function findPack(root)
         if not first then continue end
         local kind=world:get(first,C.Character)
         local chest=kind=="defense_gem_chest"
-        if chest and not config.CollectGemChests then continue end
+        if chest and not config.CollectGemChests and not (protect and state.wave==20) then continue end
         if not chest then state.enemies+=count end
         if #bosses>0 then
             if Defense.waitGuard(bosses,guardsHere,intercept,goal) then
@@ -242,7 +252,28 @@ local function tick(now)
     local humanoid=character and character:FindFirstChildOfClass("Humanoid")
     local best,ready,waiting
     if root and humanoid and humanoid.Health>0 then best,ready,waiting=findPack(root) end
-    local label,ended,leaving=defense:update(options,now,run,not ready or best~=nil or waiting~=nil)
+    local pending=protect and wave>=20 and not gate.paid
+    if pending then
+        local items=peek(data.Fusion.Items)
+        local gems=items and items.gems
+        local alive=false
+        if wave==20 then
+            gate.started=gate.started or now
+            gate.before=gate.before or gems
+            for _,group in pairs(packs.activeSummaries()) do
+                for _,unit in ipairs(group.members) do
+                    if world:get(unit,C.Character)=="defense_gem_chest" and (world:get(unit,C.CurrentHealth) or 1)>0 then
+                        Session.observe(gate,unit)
+                        alive=true
+                    end
+                end
+            end
+        end
+        gate.paid=Session.confirm(gate,gems,alive,now)
+        pending=not gate.paid
+    end
+    options.forfeitWave=pending and 0 or config.ForfeitWave
+    local label,ended,leaving=defense:update(options,now,run,pending or not ready or best~=nil or waiting~=nil)
     state.lastAction=defense.last
     if guards and ready and not ended and not leaving and (state.lives or 0)>0 then
         local ok,err=pcall(guards.step,guards,now,run.snapshot,best or waiting,character)
@@ -262,6 +293,9 @@ local function tick(now)
         state.status=config.AutoRetry and "Retrying Defense" or "Run finished"
         target=nil
     elseif not ready then state.status="Waiting for character"
+    elseif pending and wave==20 and now-gate.started<60 and not (best and best.chest) then
+        target=nil
+        state.status=gate.count<2 and "Waiting for both Gem Chests" or "Confirming 10k gem payout"
     elseif best then fight(best,root,character,now)
     elseif waiting then target=nil;state.status="Waiting for guard: "..waiting.label
     else target=nil;state.status=label:match(".* | (.+)$") or "Waiting for enemies" end
@@ -289,7 +323,9 @@ local function init()
                 local resume=table.clone(config)
                 resume.StartPaused=false
                 resume.BlackScreenOverlay=state.hidden
-                local ok,result=pcall(queue,Config.queue(resume,game:GetService("HttpService"),game.GameId))
+                stats()
+                local checkpoint=config.PreserveSessionStats and Session.save(state,baseline,os.clock()-state.started,wall())
+                local ok,result=pcall(queue,Config.queue(resume,game:GetService("HttpService"),game.GameId,checkpoint))
                 queued=ok and result~=false
                 if not queued then warn("Reload Nightfall Defense after teleport") end
             end
