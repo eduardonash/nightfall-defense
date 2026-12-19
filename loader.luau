@@ -8,6 +8,7 @@ getgenv().DefenseConfig = {
     AutoPickCards = true,
     PreferredCard = "Might",         -- Might, Frenzy, Finisher, Quickcast, Fortitude, Reinforcements
     WaitForBossGuard = true,        -- engage bosses and minibosses at guard range
+    BossGuardMinHP = "1m",         -- max HP threshold: "750k", "1m", "1.5m" or 0 for all bosses
     AutoGuards = true,              -- place the best available reserves at outposts
     AutoAbilities = true,
     AbilitiesOnGuardBreak = false,

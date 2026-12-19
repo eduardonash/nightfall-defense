@@ -53,7 +53,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.5",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.6",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -174,7 +174,8 @@ local function findPack(root)
                 first=first or unit
                 if #guardsHere>0 and not released[id] then
                     local kind=world:get(unit,C.Character)
-                    if kind and Defense.isBoss(defs.get(kind),defs.ENEMY_RANK_LADDER.champion.powerRank) then
+                    if kind and Defense.isBoss(defs.get(kind),defs.ENEMY_RANK_LADDER.champion.powerRank)
+                        and Defense.meetsGuardHP(world:get(unit,C.MaxHealth),config.BossGuardMinHP) then
                         table.insert(bosses,world:get(unit,C.Position) or summary.centroid)
                     end
                 end

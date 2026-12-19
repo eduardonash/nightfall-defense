@@ -46,6 +46,10 @@ function Defense.isBoss(def,championRank)
     return def and not def.object and (def.class=="Boss" or (def.enemyRank or 0)>=championRank)
 end
 
+function Defense.meetsGuardHP(maxHP,minimum)
+    return minimum==0 or (type(maxHP)=="number" and maxHP>=minimum)
+end
+
 function Defense.waitGuard(positions,guards,reach,goal)
     if #positions==0 or #guards==0 then return false end
     for _,pos in ipairs(positions) do

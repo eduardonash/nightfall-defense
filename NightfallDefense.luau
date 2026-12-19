@@ -49,6 +49,10 @@ function Defense.isBoss(def,championRank)
     return def and not def.object and (def.class=="Boss" or (def.enemyRank or 0)>=championRank)
 end
 
+function Defense.meetsGuardHP(maxHP,minimum)
+    return minimum==0 or (type(maxHP)=="number" and maxHP>=minimum)
+end
+
 function Defense.waitGuard(positions,guards,reach,goal)
     if #positions==0 or #guards==0 then return false end
     for _,pos in ipairs(positions) do
@@ -646,15 +650,21 @@ embedded.Config = function()
 local Config = {}
 local defaults = {
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
-    AutoPickCards=true, PreferredCard="Might", WaitForBossGuard=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
+    AutoPickCards=true, PreferredCard="Might", BossGuardMinHP=1e6, WaitForBossGuard=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
 }
 function Config.read(raw)
     local c=table.clone(defaults)
     for k,v in pairs(raw or {}) do
+        if k=="BossGuardMinHP" and type(v)=="string" then
+            local number,suffix=v:lower():match("^%s*(%d+%.?%d*)%s*([kmb]?)%s*$")
+            assert(number,"BossGuardMinHP expects a number or shorthand such as 1m")
+            v=tonumber(number)*(({k=1e3,m=1e6,b=1e9})[suffix] or 1)
+        end
         assert(type(v)==type(defaults[k]), "Check DefenseConfig."..tostring(k))
         c[k]=v
     end
+    assert(c.BossGuardMinHP>=0 and c.BossGuardMinHP<math.huge,"Invalid BossGuardMinHP")
     assert(c.FPSCap>=0 and c.FPSCap<=1000 and c.FPSCap%1==0,"Invalid FPSCap")
     assert(c.ForfeitWave>=0 and c.ForfeitWave%1==0,"ForfeitWave must be a nonnegative integer")
     c.PreferredCard=string.lower(c.PreferredCard)
@@ -729,7 +739,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.5",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.6",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -850,7 +860,8 @@ local function findPack(root)
                 first=first or unit
                 if #guardsHere>0 and not released[id] then
                     local kind=world:get(unit,C.Character)
-                    if kind and Defense.isBoss(defs.get(kind),defs.ENEMY_RANK_LADDER.champion.powerRank) then
+                    if kind and Defense.isBoss(defs.get(kind),defs.ENEMY_RANK_LADDER.champion.powerRank)
+                        and Defense.meetsGuardHP(world:get(unit,C.MaxHealth),config.BossGuardMinHP) then
                         table.insert(bosses,world:get(unit,C.Position) or summary.centroid)
                     end
                 end

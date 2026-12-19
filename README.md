@@ -1,6 +1,6 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.5
+Standalone Defense runner for Anime Champions X · v1.0.6
 
 The quick-copy loader forfeits at the start of wave 24, after clearing 23. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
@@ -35,7 +35,8 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | AutoNextWave | true | Request the next unlocked wave after targets and pending drafts clear. The game can still advance automatically. |
 | AutoPickCards | true | Disable for manual drafting. |
 | PreferredCard | Might | Pick when offered. Auto falls back in order to Might, Frenzy, Finisher, Quickcast, Fortitude and Reinforcements. |
-| WaitForBossGuard | true | Wait for Boss-class or champion-rank and higher enemies to reach a living guard. Continue clearing Gem Chests and ordinary enemies. Engage immediately without guards or within 290 studs of the crystal. |
+| BossGuardMinHP | `"1m"` | Only wait for bosses and minibosses at or above this maximum HP. Accepts numbers or shorthand like `"750k"`, `"1.5m"` and `"2B"`. Zero includes every boss. |
+| WaitForBossGuard | true | Wait for qualifying bosses to reach a living guard. Continue clearing Gem Chests and ordinary enemies. Engage immediately without guards or within 290 studs of the crystal. |
 | AutoGuards | true | Place reserves up to current capacity, including new Reinforcements slots. |
 | AutoAbilities | true | Cast ready abilities during combat. |
 | AbilitiesOnGuardBreak | false | Restrict casts to a broken guard. |
