@@ -1,6 +1,6 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.10
+Standalone Defense runner for Anime Champions X · v1.0.11
 
 The quick-copy loader targets both wave 20 Gem Chests before forfeiting. It requires two distinct chests, no surviving chest, and at least 10,000 additional gems confirmed for 0.65 seconds. If confirmation is missing after 60 seconds, normal combat resumes without forcing an unverified exit. Starting midway through wave 20 can prevent confirmation. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
@@ -11,6 +11,16 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/eduardonash/nightfall
 ```
 
 For custom settings, copy [loader.luau](loader.luau) and edit the values before running it. The quick copy uses defaults. No Hub or Raid Runner download is required. Starting Defense replaces an active Nightfall Hub or Raid Runner. It uses your equipped team and Defense reserves. AutoGuards ranks available reserves with the game�s ChampionRanking function. It visits uncovered outposts first, favoring the lane closest to the current threat. Existing guards stay in place. If loaded mid-run, it may need to wait for a run ID from a snapshot, card draft or reset.
+
+### Auto Reconnect
+
+Auto Reconnect defaults on for connection timeout (266) and connection loss (277). It waits 10 seconds before rejoining the Anime Champions X overworld and allows up to five attempts per disconnected client. An in-progress teleport gets up to 45 seconds before another attempt. Kicks, duplicate logins, and ordinary teleport failures do not start a reconnect cycle.
+
+Recovery depends on the client and executor continuing to run, exposing the disconnect code or the standard English error prompt, and accepting a queued teleport. It cannot restart a closed or crashed client. Rejoining may put you in a different server. The interrupted instance is not restored.
+
+Set `AutoReconnect = false` to disable recovery. `ReconnectDelay` accepts 1–120 seconds and `MaxReconnectAttempts` accepts 1–10. Pausing or stopping the runner prevents new attempts. A configured Discord webhook receives a reconnect notice after the runner reloads.
+
+The runner uses the existing session checkpoint when `PreserveSessionStats` is on. `AutoEnter` controls whether a new Defense run starts.
 
 ### Discord webhook
 
@@ -28,6 +38,9 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | --- | --- | --- |
 | WebhookURL | Empty | Optional Discord webhook for run reports. |
 | Enabled | true | Set false and execute the configured loader to stop. |
+| AutoReconnect | true | Rejoin the overworld on error 266 or 277. |
+| ReconnectDelay | 10 | Seconds before attempting a rejoin. |
+| MaxReconnectAttempts | 5 | Limit on rejoin attempts. |
 | StartPaused | false | Wait for Start before queuing or fighting. |
 | AutoEnter | true | Set false to join Defense manually. |
 | AutoRetry | true | Vote once after results. Party votes may affect the outcome. |

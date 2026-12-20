@@ -5,7 +5,10 @@ if type(env.DefenseConfig)=="table" and env.DefenseConfig.Enabled==false then
     if old and old.stop then old.stop() end
     return old
 end
+local notice=env.DefenseConfig and env.DefenseConfig.ReconnectNotice
+if notice then env.DefenseConfig.ReconnectNotice=nil end
 local config=Config.read(env.DefenseConfig)
+embedded.Reconnect().validate(config)
 if not game:IsLoaded() then game.Loaded:Wait() end
 assert(game.GameId==10778033190,"Nightfall Defense requires Anime Champions X")
 local Players=game:GetService("Players")
@@ -53,7 +56,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.10",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.11",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -72,6 +75,7 @@ end
 function state.stop(reason)
     if state.stopped then return end
     state.stopped=true
+    if state.reconnect then state.reconnect:close() end
     state.status=reason or "Stopped"
     for _,link in ipairs(links) do link:Disconnect() end
     if renderingOff then pcall(runService.Set3dRenderingEnabled,runService,true) end
@@ -296,20 +300,25 @@ local function init()
     connect(network.MatchResults_Snapshot.OnClientEvent,function(value)run.snapshot=value end)
     connect(network.Gamemode_RunReset.OnClientEvent,reset)
     if type(queue)=="function" then
+        local function prepare(rejoining)
+            if state.stopped or state.paused then return false end
+            if queued then return true end
+            local resume=table.clone(config)
+            resume.StartPaused=false
+            resume.BlackScreenOverlay=state.hidden
+            if rejoining then resume.ReconnectNotice=true end
+            stats()
+            local checkpoint=config.PreserveSessionStats and Session.save(state,baseline,os.clock()-state.started,wall())
+            local ok,result=pcall(queue,Config.queue(resume,game:GetService("HttpService"),game.GameId,checkpoint))
+            queued=ok and result~=false
+            if not queued then warn("Reload Nightfall Defense after teleport") end
+            return queued
+        end
         connect(player.OnTeleport,function(phase)
             if phase==Enum.TeleportState.Failed then queued=false;return end
-            if queued or state.stopped or state.paused then return end
-            if phase==Enum.TeleportState.Started or phase==Enum.TeleportState.InProgress then
-                local resume=table.clone(config)
-                resume.StartPaused=false
-                resume.BlackScreenOverlay=state.hidden
-                stats()
-                local checkpoint=config.PreserveSessionStats and Session.save(state,baseline,os.clock()-state.started,wall())
-                local ok,result=pcall(queue,Config.queue(resume,game:GetService("HttpService"),game.GameId,checkpoint))
-                queued=ok and result~=false
-                if not queued then warn("Reload Nightfall Defense after teleport") end
-            end
+            if phase==Enum.TeleportState.Started or phase==Enum.TeleportState.InProgress then prepare(false) end
         end)
+        state.reconnect=embedded.Reconnect().watch(config,player,function() return prepare(true) end,function() return not state.paused end)
     elseif mode=="overworld" then state.warning="Reload Defense after teleport" end
     local idle=embedded.IdleMonitor().new(function()
         local user=game:GetService("VirtualUser")
@@ -326,6 +335,10 @@ local function init()
         local now=os.clock()
         local ok,err=pcall(function()
             if env.DefenseConfig and env.DefenseConfig.Enabled==false then state.stop();return end
+            if state.reconnect and state.reconnect.due then
+                state.status=state.reconnect.status
+                return
+            end
             performance:step()
             if now<nextTick then return end
             nextTick=now+.4
@@ -344,4 +357,5 @@ local function init()
 end
 local ok,err=pcall(init)
 if not ok then state.stop("Startup failed");error(err) end
+if notice then embedded.Reconnect().notify(config.WebhookURL,"Nightfall Defense") end
 return state

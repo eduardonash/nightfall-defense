@@ -15,6 +15,7 @@ local function normalize(list,key)
     return unique
 end
 local defaults = {
+    AutoReconnect=true, ReconnectDelay=10, MaxReconnectAttempts=5,
     CardStrategy="Adaptive",CollectFirst={"might","frenzy","quickcast","finisher"},CardPriority=cards,
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
     AutoPickCards=true, PreferredCard="Might", BossPriority=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,

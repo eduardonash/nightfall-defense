@@ -1,5 +1,8 @@
 getgenv().DefenseConfig = {
     Enabled = true,                  -- false stops Nightfall Defense
+    AutoReconnect = true,          -- Rejoin the overworld on disconnect 266 or 277.
+    ReconnectDelay = 10,           -- Seconds before trying (1-120).
+    MaxReconnectAttempts = 5,      -- 1-10 per disconnected client.
     StartPaused = false,             -- wait for Start before entering or fighting
     AutoEnter = true,                -- solo or ready your existing Defense lobby
     AutoRetry = true,
