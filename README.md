@@ -1,6 +1,6 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.11
+Standalone Defense runner for Anime Champions X · v1.0.12
 
 The quick-copy loader targets both wave 20 Gem Chests before forfeiting. It requires two distinct chests, no surviving chest, and at least 10,000 additional gems confirmed for 0.65 seconds. If confirmation is missing after 60 seconds, normal combat resumes without forcing an unverified exit. Starting midway through wave 20 can prevent confirmation. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
 
@@ -22,7 +22,13 @@ Set `AutoReconnect = false` to disable recovery. `ReconnectDelay` accepts 1–12
 
 The runner uses the existing session checkpoint when `PreserveSessionStats` is on. `AutoEnter` controls whether a new Defense run starts.
 
+### Lobby timing
+
+Auto Enter checks the overworld lobby every 0.1 seconds. Ready can fire on the first eligible check after a solo lobby is created. Repeated create and Ready requests remain limited to once every 10 and 5 seconds respectively. The game controls its own countdown and teleport loading.
+
 ### Discord webhook
+
+Run changes, session totals and hourly rates use thousands separators, such as +1,234,567.
 
 Set `WebhookURL` in a private copy of the loader. Leave it empty to disable delivery. Keep the URL secret, including in any shared executor logs or teleport scripts. The runner carries the URL through the teleport queue.
 

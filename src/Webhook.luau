@@ -2,6 +2,11 @@ local Webhook={}
 local rewards={"Defense Crystals","Gems","Gold"}
 local colors={Victory=0x79E4BE,Defeat=0xFF8194,["Forfeit requested"]=0xFFB466}
 
+local function amount(n,signed)
+    local digits=string.format("%.0f",math.abs(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
+    return (n<0 and "-" or signed and "+" or "")..digits
+end
+
 function Webhook.new(state,url,send,http,spawn,wait)
     local self={}
     local enabled=false
@@ -27,8 +32,8 @@ function Webhook.new(state,url,send,http,spawn,wait)
         local fields={}
         for i,name in ipairs(rewards) do
             local total=state.gains[i]
-            table.insert(fields,{name=name,value=string.format("**%+d** this run · %d session · ~%.0f/h",
-                total-self.before[i],total,total*3600/elapsed)})
+            table.insert(fields,{name=name,value=string.format("**%s** this run · %s session · ~%s/h",
+                amount(total-self.before[i],true),amount(total),amount(total*3600/elapsed))})
         end
         local embed={
             title=string.format("Nightfall Defense · %s · Wave %d",outcome,state.wave),

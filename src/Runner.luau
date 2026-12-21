@@ -49,14 +49,14 @@ local defense=Defense.new({peek=peek,globals=globals,network=network,
     end,
     results=results,serverTime=function() return workspace:GetServerTimeNow() end})
 local deadline=os.clock()+45
-while (peek(data.Status)~="ready" or not peek(globals.GamemodeId)) and os.clock()<deadline do task.wait(.2) end
+while (peek(data.Status)~="ready" or not peek(globals.GamemodeId)) and os.clock()<deadline do task.wait(.05) end
 assert(peek(data.Status)=="ready","Waiting for player data. Reload Defense once ready.")
 local mode=peek(globals.GamemodeId)
 assert(mode=="overworld" or mode=="defense","Leave your current activity before starting Defense")
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.11",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.12",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -86,7 +86,7 @@ local options={defense=true,forfeitWave=config.ForfeitWave,defenseCards=config.A
     defenseWaves=config.AutoNextWave,defenseRetry=config.AutoRetry}
 local run={}
 local target,since,lastOrder,nextTick=nil,0,-10,0
-local nextLobby,finished,queued=0,false,false
+local lobbyDeadlines,finished,queued={},false,false
 local queue=queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
 local ids={"defense_crystals","gems","gold"}
 local Session=embedded.Session()
@@ -134,17 +134,17 @@ local function pause()
 end
 local function enter(now)
     if not config.AutoEnter then state.status="Join Defense to begin"; return end
-    if now<nextLobby then return end
+    nextTick=now+0.1
     local current=peek(lobby.CurrentLobby)
-    local action=Defense.lobby(current,peek(lobby.IsReady),peek(lobby.ReadyStatus),party.chooseDefense(peek(data.Fusion.ClearedBosses)))
-    nextLobby=now+1
+    if not current and now<(lobbyDeadlines.enter or 0) then return end
+    local unlocked=not current and party.chooseDefense(peek(data.Fusion.ClearedBosses))
+    local action=Defense.lobbyAction(lobbyDeadlines,now,current,peek(lobby.IsReady),peek(lobby.ReadyStatus),unlocked)
+    if not action then return end
     if action=="enter" then
         state.status="Starting solo Defense"
-        nextLobby=now+10
         network.Lobby_SetChosenDefense:FireServer(nil)
     elseif action=="ready" then
         state.status="Ready for Defense"
-        nextLobby=now+5
         lobby.ToggleReady()
     elseif action=="locked" then state.status="Unlock Defense by reaching Curse City"
     elseif action=="other" then state.status="Waiting for a Defense lobby"

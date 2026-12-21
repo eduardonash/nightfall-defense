@@ -84,6 +84,16 @@ function Defense.lobby(lobby, ready, readyState, unlocked)
     return "wait"
 end
 
+-- Lobby creation and Ready are distinct actions. Only throttle repeats.
+function Defense.lobbyAction(deadlines,now,current,ready,status,unlocked)
+    local action=Defense.lobby(current,ready,status,unlocked)
+    if action=="enter" or action=="ready" then
+        if now<(deadlines[action] or 0) then return nil end
+        deadlines[action]=now+(action=="enter" and 10 or 5)
+    end
+    return action
+end
+
 function Defense.new(api)
     local peek,globals,results,network,serverTime=api.peek,api.globals,api.results,api.network,api.serverTime
     local self={}
