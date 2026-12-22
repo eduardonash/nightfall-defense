@@ -135,6 +135,16 @@ function Session.restore(state,saved,now,wall)
     return saved.baseline
 end
 
+function Session.canStart(stopAfterDailyRuns,left)
+    return not stopAfterDailyRuns or (left~=nil and left>0)
+end
+
+function Session.requiredChests(config)
+    if not config.CollectChestsBeforeForfeit then return nil end
+    if config.ForfeitWave==25 then return 3 end
+    if config.ForfeitWave==20 then return 2 end
+end
+
 function Session.newGate()
     return {seen={},count=0}
 end
@@ -146,8 +156,12 @@ function Session.observe(gate,id)
     end
 end
 
-function Session.confirm(gate,gems,alive,now)
-    if not gems or not gate.before or gate.count<2 or alive or gems-gate.before<10000 then
+function Session.confirm(gate,gems,alive,now,required,repeatValue)
+    -- Check complete batches even when several payouts replicate in one update.
+    -- A single full chest exceeds the entire repeat batch, so never use >= repeat.
+    local gain=gems and gate.before and gems-gate.before
+    local paid=gain==required*2500 or gain==required*repeatValue
+    if gate.count<required or alive or not paid then
         gate.clearAt=nil
         return false
     end
@@ -566,7 +580,7 @@ function Overlay.new(parent, state, toggle, pause, stop)
         lives.Text=state.lives and "Crystal  "..hp.." / "..cap or "Waiting for crystal"
         bar.Size=UDim2.fromScale(math.clamp(hp/cap,0,1),1)
         bar.BackgroundColor3=Color3.fromHex(hp/cap<=.25 and "FF8194" or "79E4BE")
-        status.Text=state.paused and "Paused" or state.status
+        status.Text=state.paused and (state.dailyLeft==0 and "Paused - full rewards used" or "Paused") or state.status
         detail.Text=state.warning or string.format("%d enemies   ·   %d upgrades   ·   Best wave %d",state.enemies,state.cards,state.best)
         local elapsed=math.floor(os.clock()-state.started)
         for i,row in ipairs(rows) do
@@ -575,7 +589,8 @@ function Overlay.new(parent, state, toggle, pause, stop)
         end
         delivery.Text=state.webhookStatus~="Off" and ("Discord · "..state.webhookStatus) or ""
         guards.Text=state.guardStatus or ""
-        footer.Text=string.format("%d runs finished    ·    %02d:%02d:%02d",state.runs,elapsed//3600,elapsed//60%60,elapsed%60)
+        footer.Text=string.format("%d runs   |   %s/20 full left   |   %02d:%02d:%02d",state.runs,
+            tostring(state.dailyLeft or "?"),elapsed//3600,elapsed//60%60,elapsed%60)
     end
     gui.Parent=parent
     return {update=update,destroy=function()gui:Destroy()end}
@@ -842,7 +857,7 @@ local defaults = {
     CardStrategy="Adaptive",CollectFirst={"might","frenzy","quickcast","finisher"},CardPriority=cards,
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
     AutoPickCards=true, PreferredCard="Might", BossPriority=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
-    CollectChestsBeforeForfeit=true, PreserveSessionStats=true,
+    StopAfterDailyRuns=false, CollectChestsBeforeForfeit=true, PreserveSessionStats=true,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
 }
 function Config.read(raw)
@@ -943,7 +958,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.12",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.13",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -982,7 +997,25 @@ local saved=env.NightfallDefenseSession
 env.NightfallDefenseSession=nil
 local baseline=Session.restore(state,config.PreserveSessionStats and saved,os.clock(),wall())
 local gate=Session.newGate()
-local protect=config.ForfeitWave==20 and config.CollectChestsBeforeForfeit
+local required=Session.requiredChests(config)
+local rewards=require(R.Shared.DefenseGemRuns)
+local quests=require(R.Config.Quests)
+local repeatValue=rewards.chestGems("repeat",2500)
+local function refreshDaily()
+    local counter=data.Fusion.DefenseGemRuns
+    local daily=counter and peek(counter)
+    local day=quests.dailyCurrentDay(workspace:GetServerTimeNow())
+    state.dailyLeft=daily and rewards.left(daily,day) or nil
+    return Session.canStart(config.StopAfterDailyRuns,state.dailyLeft)
+end
+local function dailyHold()
+    if state.dailyLeft==0 then
+        state.paused=true
+        state.status="Daily full rewards complete"
+    else
+        state.status="Checking daily rewards"
+    end
+end
 local function stats()
     local items=peek(data.Fusion.Items)
     if not items then return end
@@ -1074,7 +1107,7 @@ local function findPack(root)
         if not first then continue end
         local kind=world:get(first,C.Character)
         local chest=kind=="defense_gem_chest"
-        if chest and not config.CollectGemChests and not (protect and state.wave==20) then continue end
+        if chest and not config.CollectGemChests and not (required and state.wave==config.ForfeitWave) then continue end
         if not chest then state.enemies+=count end
         local pos=summary.centroid
         local distance=(pos-root.Position).Magnitude
@@ -1106,10 +1139,15 @@ local function fight(enemy,root,character,now)
     end
 end
 local function tick(now)
+    local canStart=refreshDaily()
     if state.paused then return end
     if peek(transition.Active) then state.status="Traveling";return end
     local active=peek(globals.GamemodeId)
-    if active=="overworld" then enter(now);return end
+    if active=="overworld" then
+        if canStart then enter(now) else dailyHold() end
+        return
+    end
+    options.defenseRetry=config.AutoRetry and canStart
     if active~="defense" then state.status="Waiting for Defense";return end
     local wave=peek(globals.DefenseWaveNumber) or 0
     if finished and wave>0 and wave<state.wave and (peek(globals.DefenseLives) or 0)>0 then reset() end
@@ -1124,12 +1162,12 @@ local function tick(now)
     local humanoid=character and character:FindFirstChildOfClass("Humanoid")
     local best,ready
     if root and humanoid and humanoid.Health>0 then best,ready=findPack(root) end
-    local pending=protect and wave>=20 and not gate.paid
+    local pending=required and wave>=config.ForfeitWave and not gate.paid
     if pending then
         local items=peek(data.Fusion.Items)
         local gems=items and items.gems
         local alive=false
-        if wave==20 then
+        if wave==config.ForfeitWave then
             gate.started=gate.started or now
             gate.before=gate.before or gems
             for _,group in pairs(packs.activeSummaries()) do
@@ -1141,11 +1179,11 @@ local function tick(now)
                 end
             end
         end
-        gate.paid=Session.confirm(gate,gems,alive,now)
+        gate.paid=wave==config.ForfeitWave and Session.confirm(gate,gems,alive,now,required,repeatValue)
         pending=not gate.paid
     end
     options.forfeitWave=pending and 0 or config.ForfeitWave
-    local label,ended,leaving=defense:update(options,now,run,pending or not ready or best~=nil)
+    local label,ended,leaving=defense:update(options,now,run,(pending and wave==config.ForfeitWave and now-gate.started<60) or not ready or best~=nil)
     state.lastAction=defense.last
     if guards and ready and not ended and not leaving and (state.lives or 0)>0 then
         local ok,err=pcall(guards.step,guards,now,run.snapshot,best,character)
@@ -1162,12 +1200,13 @@ local function tick(now)
             local outcome=peek(results.Outcome) or (run.snapshot and run.snapshot.status)
             report(outcome=="victory" and "Victory" or "Defeat")
         end
-        state.status=config.AutoRetry and "Retrying Defense" or "Run finished"
+        state.status=options.defenseRetry and "Retrying Defense" or "Run finished"
+        if not canStart then dailyHold() end
         target=nil
     elseif not ready then state.status="Waiting for character"
-    elseif pending and wave==20 and now-gate.started<60 and not (best and best.chest) then
+    elseif pending and wave==config.ForfeitWave and now-gate.started<60 and not (best and best.chest) then
         target=nil
-        state.status=gate.count<2 and "Waiting for both Gem Chests" or "Confirming 10k gem payout"
+        state.status=gate.count<required and ("Gem Chests seen "..gate.count.."/"..required) or "Confirming chest payouts"
     elseif best then fight(best,root,character,now)
     else target=nil;state.status=label:match(".* | (.+)$") or "Waiting for enemies" end
 end

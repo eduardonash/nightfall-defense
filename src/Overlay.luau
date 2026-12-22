@@ -74,7 +74,7 @@ function Overlay.new(parent, state, toggle, pause, stop)
         lives.Text=state.lives and "Crystal  "..hp.." / "..cap or "Waiting for crystal"
         bar.Size=UDim2.fromScale(math.clamp(hp/cap,0,1),1)
         bar.BackgroundColor3=Color3.fromHex(hp/cap<=.25 and "FF8194" or "79E4BE")
-        status.Text=state.paused and "Paused" or state.status
+        status.Text=state.paused and (state.dailyLeft==0 and "Paused - full rewards used" or "Paused") or state.status
         detail.Text=state.warning or string.format("%d enemies   ·   %d upgrades   ·   Best wave %d",state.enemies,state.cards,state.best)
         local elapsed=math.floor(os.clock()-state.started)
         for i,row in ipairs(rows) do
@@ -83,7 +83,8 @@ function Overlay.new(parent, state, toggle, pause, stop)
         end
         delivery.Text=state.webhookStatus~="Off" and ("Discord · "..state.webhookStatus) or ""
         guards.Text=state.guardStatus or ""
-        footer.Text=string.format("%d runs finished    ·    %02d:%02d:%02d",state.runs,elapsed//3600,elapsed//60%60,elapsed%60)
+        footer.Text=string.format("%d runs   |   %s/20 full left   |   %02d:%02d:%02d",state.runs,
+            tostring(state.dailyLeft or "?"),elapsed//3600,elapsed//60%60,elapsed%60)
     end
     gui.Parent=parent
     return {update=update,destroy=function()gui:Destroy()end}

@@ -19,7 +19,7 @@ local defaults = {
     CardStrategy="Adaptive",CollectFirst={"might","frenzy","quickcast","finisher"},CardPriority=cards,
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
     AutoPickCards=true, PreferredCard="Might", BossPriority=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
-    CollectChestsBeforeForfeit=true, PreserveSessionStats=true,
+    StopAfterDailyRuns=false, CollectChestsBeforeForfeit=true, PreserveSessionStats=true,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
 }
 function Config.read(raw)

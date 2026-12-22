@@ -11,6 +11,16 @@ function Session.restore(state,saved,now,wall)
     return saved.baseline
 end
 
+function Session.canStart(stopAfterDailyRuns,left)
+    return not stopAfterDailyRuns or (left~=nil and left>0)
+end
+
+function Session.requiredChests(config)
+    if not config.CollectChestsBeforeForfeit then return nil end
+    if config.ForfeitWave==25 then return 3 end
+    if config.ForfeitWave==20 then return 2 end
+end
+
 function Session.newGate()
     return {seen={},count=0}
 end
@@ -22,8 +32,12 @@ function Session.observe(gate,id)
     end
 end
 
-function Session.confirm(gate,gems,alive,now)
-    if not gems or not gate.before or gate.count<2 or alive or gems-gate.before<10000 then
+function Session.confirm(gate,gems,alive,now,required,repeatValue)
+    -- Check complete batches even when several payouts replicate in one update.
+    -- A single full chest exceeds the entire repeat batch, so never use >= repeat.
+    local gain=gems and gate.before and gems-gate.before
+    local paid=gain==required*2500 or gain==required*repeatValue
+    if gate.count<required or alive or not paid then
         gate.clearAt=nil
         return false
     end
