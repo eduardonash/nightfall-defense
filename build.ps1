@@ -7,15 +7,3 @@ foreach ($name in 'Reconnect','Session','Defense','Guards','Webhook','Overlay','
 }
 $parts += [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'src/Runner.luau'))
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'NightfallDefense.luau'), ($parts -join "`n"), [Text.UTF8Encoding]::new($false))
-
-# Keep the Markdown copy in sync with the standalone build.
-$loaderText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'loader.luau'))
-$scriptText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'NightfallDefense.luau'))
-$markdown = @(
-    '# Nightfall Defense', ''
-    '[Setup and settings](README.md) | [Loader](loader.luau) | [Standalone source](NightfallDefense.luau)', ''
-    'Run either the quick loader for the latest GitHub build or the complete script below.', ''
-    '## Quick loader', '', '~~~~luau', $loaderText.TrimEnd([char[]]"`r`n"), '~~~~', ''
-    '## Complete script', '', '~~~~luau', $scriptText.TrimEnd([char[]]"`r`n"), '~~~~', ''
-)
-[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'NightfallDefense.md'), ($markdown -join "`n"), [Text.UTF8Encoding]::new($false))
