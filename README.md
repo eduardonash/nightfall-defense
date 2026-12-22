@@ -1,8 +1,12 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.12
+Standalone Defense runner for Anime Champions X · v1.0.13
 
-The quick-copy loader targets both wave 20 Gem Chests before forfeiting. It requires two distinct chests, no surviving chest, and at least 10,000 additional gems confirmed for 0.65 seconds. If confirmation is missing after 60 seconds, normal combat resumes without forcing an unverified exit. Starting midway through wave 20 can prevent confirmation. Set `ForfeitWave = 0` to play until defeat. Older custom configs that omit this field keep playing until defeat. Forfeit can return you to the overworld, where AutoEnter starts the next run if teleport continuation is available. In co-op you may leave your teammates behind.
+The quick loader now targets wave 25. With **CollectChestsBeforeForfeit** on, the runner must see three different Gem Chests, find none alive and confirm a net gain of 7,500 gems at full rate or 834 at the current repeat rate for 0.65 seconds. A custom wave 20 cutoff checks two chests instead. Avoid spending gems during collection. If confirmation is missing after 60 seconds, combat resumes without forcing an unverified exit.
+
+**StopAfterDailyRuns** defaults off. Turn it on to finish the last full-reward run and pause before retrying or starting another lobby. The overlay shows full runs left out of 20 from the game counter, including runs outside this session. An unknown count blocks new entries and retries while this option is on. Press Start after the daily reset to resume. Existing private loaders must explicitly change ForfeitWave to 25.
+
+Set `ForfeitWave` to 0 to play until defeat. Older custom configurations without the wave also play until defeat. Forfeit can return you to the overworld. AutoEnter needs teleport continuation to start another run there.
 
 ### Quick copy
 
@@ -50,8 +54,9 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | StartPaused | false | Wait for Start before queuing or fighting. |
 | AutoEnter | true | Set false to join Defense manually. |
 | AutoRetry | true | Vote once after results. Party votes may affect the outcome. |
-| ForfeitWave | 20 in loader | Zero disables forfeits. Other waves trigger immediate departure. |
-| CollectChestsBeforeForfeit | true | Require both payouts at wave 20. Overrides CollectGemChests on that wave. False leaves immediately. |
+| StopAfterDailyRuns | false | Pause before entering or retrying when all 20 full rewards have been used. |
+| ForfeitWave | 25 in loader | Zero disables forfeits. Waves other than 20 and 25 trigger immediate departure. |
+| CollectChestsBeforeForfeit | true | Require three chests at 25 or two at 20. Overrides CollectGemChests on the selected wave. False leaves immediately. |
 | PreserveSessionStats | true | Carry the timer, run count, best wave and net currency totals through queued teleports. A fresh manual launch starts a new session. |
 | AutoNextWave | true | Request the next unlocked wave after targets and pending drafts clear. The game can still advance automatically. |
 | AutoPickCards | true | Disable for manual drafting. |
