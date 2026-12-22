@@ -15,6 +15,12 @@ function Session.canStart(stopAfterDailyRuns,left)
     return not stopAfterDailyRuns or (left~=nil and left>0)
 end
 
+function Session.route(config,left,destination)
+    if Session.canStart(config.StopAfterDailyRuns or destination~=nil,left) then return "defense" end
+    if left==nil then return "wait" end
+    return destination~=nil and "farm" or "pause"
+end
+
 function Session.requiredChests(config)
     if not config.CollectChestsBeforeForfeit then return nil end
     if config.ForfeitWave==25 then return 3 end

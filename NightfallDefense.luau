@@ -139,6 +139,12 @@ function Session.canStart(stopAfterDailyRuns,left)
     return not stopAfterDailyRuns or (left~=nil and left>0)
 end
 
+function Session.route(config,left,destination)
+    if Session.canStart(config.StopAfterDailyRuns or destination~=nil,left) then return "defense" end
+    if left==nil then return "wait" end
+    return destination~=nil and "farm" or "pause"
+end
+
 function Session.requiredChests(config)
     if not config.CollectChestsBeforeForfeit then return nil end
     if config.ForfeitWave==25 then return 3 end
@@ -169,6 +175,67 @@ function Session.confirm(gate,gems,alive,now,required,repeatValue)
     return now-gate.clearAt>=0.65
 end
 return Session
+
+end
+embedded.Farm = function()
+local Farm={}
+
+local function key(name)
+    return (name:lower():gsub("[%W_]",""))
+end
+
+function Farm.destination(name,areas)
+    local wanted=key(name)
+    if wanted=="" or wanted=="off" then return nil end
+    if wanted=="desertrunner" then wanted="desertrace" end
+    for _,id in ipairs(areas.getTravelAreaIds()) do
+        if id~=areas.CITY_ID and areas.isWorldReleased(id)
+            and (key(id)==wanted or key(areas.getAreaName(id))==wanted) then return id end
+    end
+    return false -- invalid selection, never silently farm another world
+end
+
+function Farm.pick(groups,current,skip,position,count)
+    local best
+    for id,group in pairs(groups) do
+        if id==skip or not group.centroid then continue end
+        local n=count(id,group)
+        if n<=0 then continue end
+        local distance=(group.centroid-position).Magnitude
+        local candidate={id=id,pos=group.centroid,distance=distance,count=n}
+        if id==current then return candidate end
+        if not best or n>best.count or (n==best.count and distance<best.distance) then
+            best=candidate
+        end
+    end
+    return best
+end
+
+function Farm.selectPack(api,area,current,skip,position)
+    local world,C=api.world,api.C
+    local entity
+    for id,owner in world:query(C.Player) do
+        if owner==api.player then entity=id;break end
+    end
+    if not entity then return end
+    return Farm.pick(api.packs.activeSummaries(),current,skip,position,function(id,group)
+        if world:get(id,C.PackWorld)~=area then return 0 end
+        local count=0
+        for _,unit in ipairs(group.members) do
+            if (world:get(unit,C.CurrentHealth) or 1)<=0 or not world:has(unit,C.Targetable)
+                or world:has(unit,C.Sealed) or world:has(unit,C.OtherWorld)
+                or not api.teams.areEntitiesHostile(entity,unit) then continue end
+            local kind=world:get(unit,C.Character)
+            local def=kind and api.defs.get(kind)
+            if world:has(unit,C.OverworldBoss) or (kind and api.defs.isBoss(kind))
+                or (def and (def.object or def.class=="Boss")) then return 0 end
+            count+=1
+        end
+        return count
+    end)
+end
+
+return Farm
 
 end
 embedded.Defense = function()
@@ -574,14 +641,14 @@ function Overlay.new(parent, state, toggle, pause, stop)
         if not state.hidden then return end
         local size=bg.AbsoluteSize
         scale.Scale=math.clamp(math.min(size.X/420,(size.Y-92)/362),.45,1.25)
-        wave.Text=state.wave>0 and "Wave "..state.wave or "Defense lobby"
+        wave.Text=state.farmName or state.wave>0 and "Wave "..state.wave or "Defense lobby"
         local hp=state.lives or 0
         local cap=math.max(1,state.cap or 20)
-        lives.Text=state.lives and "Crystal  "..hp.." / "..cap or "Waiting for crystal"
+        lives.Text=state.farmName and "Daily Defense complete" or state.lives and "Crystal  "..hp.." / "..cap or "Waiting for crystal"
         bar.Size=UDim2.fromScale(math.clamp(hp/cap,0,1),1)
         bar.BackgroundColor3=Color3.fromHex(hp/cap<=.25 and "FF8194" or "79E4BE")
         status.Text=state.paused and (state.dailyLeft==0 and "Paused - full rewards used" or "Paused") or state.status
-        detail.Text=state.warning or string.format("%d enemies   ·   %d upgrades   ·   Best wave %d",state.enemies,state.cards,state.best)
+        detail.Text=state.warning or state.farmName and "Overworld  |  Bigger groups first" or string.format("%d enemies   ·   %d upgrades   ·   Best wave %d",state.enemies,state.cards,state.best)
         local elapsed=math.floor(os.clock()-state.started)
         for i,row in ipairs(rows) do
             local n=state.gains[i]
@@ -857,7 +924,7 @@ local defaults = {
     CardStrategy="Adaptive",CollectFirst={"might","frenzy","quickcast","finisher"},CardPriority=cards,
     WebhookURL="", Enabled=true, StartPaused=false, AutoEnter=true, AutoRetry=true, AutoNextWave=true, ForfeitWave=0,
     AutoPickCards=true, PreferredCard="Might", BossPriority=true, AutoGuards=true, AutoAbilities=true, AbilitiesOnGuardBreak=false,
-    StopAfterDailyRuns=false, CollectChestsBeforeForfeit=true, PreserveSessionStats=true,
+    FarmAfterDailyRuns="Off", StopAfterDailyRuns=false, CollectChestsBeforeForfeit=true, PreserveSessionStats=true,
     CollectGemChests=true, BoostFPS=true, FPSCap=0, BlackScreenOverlay=true,
 }
 function Config.read(raw)
@@ -958,7 +1025,7 @@ assert(mode=="overworld" or mode=="defense","Leave your current activity before 
 local parent=player:WaitForChild("PlayerGui")
 if env.NightfallRunner and env.NightfallRunner.stop then env.NightfallRunner.stop("Starting Defense") end
 if env.AnimeChampionsDashboard and env.AnimeChampionsDashboard.unload then env.AnimeChampionsDashboard.unload() end
-local state={version="1.0.13",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
+local state={version="1.0.14",status="Starting",stopped=false,paused=config.StartPaused,hidden=false,
     started=os.clock(),wave=0,best=0,runs=0,cards=0,enemies=0,gains={0,0,0}}
 env.NightfallDefense=state
 env.NightfallRunner=state -- shared handoff lets the Hub and Raid Runner stop this script
@@ -1001,12 +1068,16 @@ local required=Session.requiredChests(config)
 local rewards=require(R.Shared.DefenseGemRuns)
 local quests=require(R.Config.Quests)
 local repeatValue=rewards.chestGems("repeat",2500)
+local Farm=embedded.Farm()
+local areas=require(R.Config.OverworldMode)
+local destination=Farm.destination(config.FarmAfterDailyRuns,areas)
+local nextReturn,nextTravel,skipUntil,skipPack=0,0,0,nil
 local function refreshDaily()
     local counter=data.Fusion.DefenseGemRuns
     local daily=counter and peek(counter)
     local day=quests.dailyCurrentDay(workspace:GetServerTimeNow())
     state.dailyLeft=daily and rewards.left(daily,day) or nil
-    return Session.canStart(config.StopAfterDailyRuns,state.dailyLeft)
+    return Session.route(config,state.dailyLeft,destination)
 end
 local function dailyHold()
     if state.dailyLeft==0 then
@@ -1117,9 +1188,9 @@ local function findPack(root)
     end
     return best,true
 end
-local function fight(enemy,root,character,now)
+local function fight(enemy,root,character,now,farming)
     if target~=enemy.id then target,since=enemy.id,now end
-    state.status=(enemy.chest and "Collecting " or "Defending against ")..enemy.label
+    state.status=farming and ("Farming a group of "..enemy.count) or (enemy.chest and "Collecting " or "Defending against ")..enemy.label
     local engaged=focus.resolve()
     if engaged and next(engaged.packSet) and guard.allows(config,target,engaged,world,C,packs) then
         for slot,uid in ipairs(peek(roster.ActiveRoster) or {}) do
@@ -1127,7 +1198,7 @@ local function fight(enemy,root,character,now)
         end
     end
     if enemy.distance>12 then
-        local checkAt=Defense.settle(enemy.distance,since,now,lastOrder)
+        local checkAt=not farming and Defense.settle(enemy.distance,since,now,lastOrder)
         character:PivotTo(CFrame.lookAt(enemy.pos+Vector3.new(0,3,8),enemy.pos))
         root.AssemblyLinearVelocity=Vector3.zero
         root.AssemblyAngularVelocity=Vector3.zero
@@ -1138,12 +1209,46 @@ local function fight(enemy,root,character,now)
         if server then network.EngagePack:FireServer(server);lastOrder=now end
     end
 end
+local farmApi={player=player,world=world,C=C,packs=packs,teams=teams,defs=defs}
+local function farm(now)
+    state.farmName=destination and areas.getAreaName(destination) or "World farming"
+    if not destination then state.status="Unknown farm world";return end
+    local cleared=peek(data.Fusion.ClearedBosses)
+    if not cleared then state.status="Checking world unlocks";return end
+    if not areas.isWorldUnlocked(cleared,destination) then state.status="Farm world is locked";return end
+    if player:GetAttribute("OverworldWorldId")~=destination then
+        target=nil
+        state.status="Traveling to "..state.farmName
+        if now>=nextTravel then
+            nextTravel=now+12
+            require(services.ClientOverworldTravelService).Travel(destination)
+        end
+        return
+    end
+    local character=player.Character
+    local root=character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+    if not root or not humanoid or humanoid.Health<=0 then target=nil;state.status="Waiting for character";return end
+    if target and now-since>=90 then
+        skipPack,skipUntil,target=target,now+5,nil
+        network.RetreatUnits:FireServer()
+    end
+    local enemy=Farm.selectPack(farmApi,destination,target,now<skipUntil and skipPack or nil,root.Position)
+    if not enemy then target=nil;state.status="Waiting for enemy groups";return end
+    fight(enemy,root,character,now,true)
+end
 local function tick(now)
-    local canStart=refreshDaily()
+    local route=refreshDaily()
+    local canStart=route=="defense"
     if state.paused then return end
     if peek(transition.Active) then state.status="Traveling";return end
     local active=peek(globals.GamemodeId)
     if active=="overworld" then
+        if route=="farm" then farm(now);return end
+        if state.farmName then
+            state.farmName,target,skipPack=nil,nil,nil
+            network.RetreatUnits:FireServer()
+        end
         if canStart then enter(now) else dailyHold() end
         return
     end
@@ -1201,7 +1306,13 @@ local function tick(now)
             report(outcome=="victory" and "Victory" or "Defeat")
         end
         state.status=options.defenseRetry and "Retrying Defense" or "Run finished"
-        if not canStart then dailyHold() end
+        if route=="farm" then
+            state.status="Returning to farm"
+            if now>=nextReturn and peek(results.HasMatchResults) then
+                nextReturn=now+12
+                results.SetVote("lobby")
+            end
+        elseif not canStart then dailyHold() end
         target=nil
     elseif not ready then state.status="Waiting for character"
     elseif pending and wave==config.ForfeitWave and now-gate.started<60 and not (best and best.chest) then

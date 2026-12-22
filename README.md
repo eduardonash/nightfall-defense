@@ -1,8 +1,16 @@
 # Nightfall Defense
 
-Standalone Defense runner for Anime Champions X · v1.0.13
+Standalone Defense runner for Anime Champions X · v1.0.14
 
 The quick loader now targets wave 25. With **CollectChestsBeforeForfeit** on, the runner must see three different Gem Chests, find none alive and confirm a net gain of 7,500 gems at full rate or 834 at the current repeat rate for 0.65 seconds. A custom wave 20 cutoff checks two chests instead. Avoid spending gems during collection. If confirmation is missing after 60 seconds, combat resumes without forcing an unverified exit.
+
+### Farming after daily Defense
+
+Set **FarmAfterDailyRuns** to Ant Invasion, Curse City, Desert Race, Pirate Town, Land of Ninjas or Blue Planet. World IDs also work. Desert Runner is accepted as an alias for Desert Race. Leave the setting at Off to keep the existing daily behavior.
+
+When the game shows zero full-reward runs left, Defense finishes the active run and returns to the overworld. A selected world takes precedence over StopAfterDailyRuns. Teleport continuation requires queue support. A locked or unknown destination shows a status and blocks farming. At daily reset the runner releases the group and resumes Defense if AutoEnter is enabled.
+
+Farming uses the largest living hostile group in the selected world, breaking ties by distance. It finishes the current group before switching, skips bosses and objects, and temporarily skips a stalled target after 90 seconds. It checks every 0.4 seconds and can attack immediately after moving, with at least one second between orders. AutoAbilities and AbilitiesOnGuardBreak still apply.
 
 **StopAfterDailyRuns** defaults off. Turn it on to finish the last full-reward run and pause before retrying or starting another lobby. The overlay shows full runs left out of 20 from the game counter, including runs outside this session. An unknown count blocks new entries and retries while this option is on. Press Start after the daily reset to resume. Existing private loaders must explicitly change ForfeitWave to 25.
 
@@ -54,6 +62,7 @@ With CollectGemChests enabled, a targetable Gem Chest takes priority even during
 | StartPaused | false | Wait for Start before queuing or fighting. |
 | AutoEnter | true | Set false to join Defense manually. |
 | AutoRetry | true | Vote once after results. Party votes may affect the outcome. |
+| FarmAfterDailyRuns | Off | Choose an unlocked world to farm once full rewards run out. Overrides the daily pause. |
 | StopAfterDailyRuns | false | Pause before entering or retrying when all 20 full rewards have been used. |
 | ForfeitWave | 25 in loader | Zero disables forfeits. Waves other than 20 and 25 trigger immediate departure. |
 | CollectChestsBeforeForfeit | true | Require three chests at 25 or two at 20. Overrides CollectGemChests on the selected wave. False leaves immediately. |

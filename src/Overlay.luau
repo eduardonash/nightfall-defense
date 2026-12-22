@@ -68,14 +68,14 @@ function Overlay.new(parent, state, toggle, pause, stop)
         if not state.hidden then return end
         local size=bg.AbsoluteSize
         scale.Scale=math.clamp(math.min(size.X/420,(size.Y-92)/362),.45,1.25)
-        wave.Text=state.wave>0 and "Wave "..state.wave or "Defense lobby"
+        wave.Text=state.farmName or state.wave>0 and "Wave "..state.wave or "Defense lobby"
         local hp=state.lives or 0
         local cap=math.max(1,state.cap or 20)
-        lives.Text=state.lives and "Crystal  "..hp.." / "..cap or "Waiting for crystal"
+        lives.Text=state.farmName and "Daily Defense complete" or state.lives and "Crystal  "..hp.." / "..cap or "Waiting for crystal"
         bar.Size=UDim2.fromScale(math.clamp(hp/cap,0,1),1)
         bar.BackgroundColor3=Color3.fromHex(hp/cap<=.25 and "FF8194" or "79E4BE")
         status.Text=state.paused and (state.dailyLeft==0 and "Paused - full rewards used" or "Paused") or state.status
-        detail.Text=state.warning or string.format("%d enemies   ·   %d upgrades   ·   Best wave %d",state.enemies,state.cards,state.best)
+        detail.Text=state.warning or state.farmName and "Overworld  |  Bigger groups first" or string.format("%d enemies   ·   %d upgrades   ·   Best wave %d",state.enemies,state.cards,state.best)
         local elapsed=math.floor(os.clock()-state.started)
         for i,row in ipairs(rows) do
             local n=state.gains[i]

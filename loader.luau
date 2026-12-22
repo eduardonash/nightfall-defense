@@ -9,6 +9,8 @@ getgenv().DefenseConfig = {
     ForfeitWave = 25,                -- 0 disables early forfeits
     CollectChestsBeforeForfeit = true, -- Wait for all 3 at wave 25 or both at wave 20.
     StopAfterDailyRuns = false,      -- Pause after the last full-reward run.
+    FarmAfterDailyRuns = "Off",      -- Off or an unlocked world. Overrides daily pause.
+    -- Ant Invasion, Curse City, Desert Race, Pirate Town, Land of Ninjas, Blue Planet
     PreserveSessionStats = true,     -- keep overlay and webhook totals across teleports
     AutoNextWave = true,             -- wait for threats, chests and drafts
     AutoPickCards = true,
